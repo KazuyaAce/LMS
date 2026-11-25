@@ -14,6 +14,7 @@ namespace LMS
 {
     public partial class formMainLibary : Form
     {
+        //testing
         string connectionString = Db.ConnectionString;
         // lets the borderless window be dragged by its green menu bar
         [DllImport("user32.dll")] private static extern bool ReleaseCapture();
@@ -228,7 +229,7 @@ namespace LMS
             }
         }
 
-        // ---- Pages: Book Maintenance / User Maintenance / Records open INSIDE this window ----
+        // -- Pages: Book Maintenance / User Maintenance / Records open INSIDE this window --
         private Form currentPage;
 
         private Control[] MainContent()
