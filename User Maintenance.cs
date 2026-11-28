@@ -241,20 +241,32 @@ namespace LMS
 
         private void btnRemove_Click(object sender, EventArgs e)
         {
-            DialogResult result = MessageBox.Show("Are you sure you want to remove this User?", "Confirm Removal", MessageBoxButtons.YesNo, MessageBoxIcon.Warning);
-            if (result == DialogResult.Yes)
+            try
             {
-                con.Open();
-                string query = "DELETE FROM TBL_Users WHERE User_ID = @UserID";
-                using (SqlCommand cmd = new SqlCommand(query, con))
+                DialogResult result = MessageBox.Show("Are you sure you want to remove this User?", "Confirm Removal", MessageBoxButtons.YesNo, MessageBoxIcon.Warning);
+                if (result == DialogResult.Yes)
                 {
-                    cmd.Parameters.AddWithValue("@UserID", dgvUsers.CurrentRow.Cells["User_ID"].Value);
-                    cmd.ExecuteNonQuery();
+                    con.Open();
+                    string query = "DELETE FROM TBL_Users WHERE User_ID = @UserID";
+                    using (SqlCommand cmd = new SqlCommand(query, con))
+                    {
+                        cmd.Parameters.AddWithValue("@UserID", dgvUsers.CurrentRow.Cells["User_ID"].Value);
+                        cmd.ExecuteNonQuery();
+                    }
+                    con.Close();
+                    loadUsers();
+                    resetFields();
                 }
-                con.Close();
-                loadUsers();
-                resetFields();
             }
+            catch (Exception ex)
+            {
+                MessageBox.Show("The user could not be removed.(Still in use or have records)", "Error removing user", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            }
+        }
+
+        private void lblStudentID_Click(object sender, EventArgs e)
+        {
+
         }
     }
 }

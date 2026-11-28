@@ -41,7 +41,7 @@ namespace LMS
                          INNER JOIN TBL_Users u ON r.User_ID = u.User_ID
                          INNER JOIN TBL_Book_Copies c ON r.Copy_ID = c.Copy_ID
                          INNER JOIN TBL_Books b ON c.Book_ID = b.Book_ID 
-                         WHERE c.Status = 'Borrowed'
+                         WHERE c.Status IN ('Borrowed', 'Overdue', 'Lost')
                          ORDER BY r.Borrow_Date DESC";
 
                 cmd.CommandText = query;
