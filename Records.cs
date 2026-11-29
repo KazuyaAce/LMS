@@ -109,6 +109,7 @@ namespace LMS
 
         private void formRecords_Load(object sender, EventArgs e)
         {
+            RoundButton.roundbutton(this);
             LayoutFill();
             LoadTransactionRecords();
         }

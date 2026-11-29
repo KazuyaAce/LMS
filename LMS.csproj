@@ -164,6 +164,7 @@
     <Compile Include="Details.Designer.cs">
       <DependentUpon>Details.cs</DependentUpon>
     </Compile>
+    <Compile Include="RoundButton.cs" />
     <Compile Include="User Maintenance.cs">
       <SubType>Form</SubType>
     </Compile>

@@ -41,6 +41,8 @@ namespace LMS
 
         private void Details_Load(object sender, EventArgs e)
         {
+            RoundButton.roundbutton(this);
+
             using (SqlConnection con = new SqlConnection(connectionString))
             {
                 try

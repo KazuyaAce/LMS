@@ -58,6 +58,7 @@ namespace LMS
         {
             InitializeComponent();
             Theme.Apply(this);
+            RoundButton.roundbutton(this);
 
             // thin border, since the window has no title bar; keep the title centered
             this.Paint += (s2, pe) => pe.Graphics.DrawRectangle(borderPen, 0, 0, ClientSize.Width - 1, ClientSize.Height - 1);
@@ -304,6 +305,18 @@ namespace LMS
         {
             frmUserMaintenance frmUserMaintenance = new frmUserMaintenance();
             ShowPage(frmUserMaintenance);
+        }
+
+        private void homeToolStripMenuItem_Click(object sender, EventArgs e)
+        {
+            if (currentPage == null)
+            {
+                
+            }
+            else
+            {
+                currentPage.Close();
+            }
         }
     }
 }

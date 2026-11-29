@@ -23,6 +23,9 @@ namespace LMS
             txbAuthor.Clear();
             cmbCategory.SelectedIndex = -1;
             tbxDesc.Clear();
+            tbxDesc.BackColor = Color.WhiteSmoke;
+            txbBookTitle.BackColor = Color.WhiteSmoke;
+            txbAuthor.BackColor = Color.WhiteSmoke;
 
             dgvBookList.Enabled = true;
             btnAddBook.Enabled = true;
@@ -33,7 +36,7 @@ namespace LMS
             btnRemove.Enabled = false;
             btnEdit.Enabled = false;
             numQuantity.Enabled = false;
-            btnBack.Text = "Back";
+            btnBack.Enabled = false;
             btnAddBook.Text = "Add Book";
             numQuantity.Value = 1;
         }
@@ -120,17 +123,16 @@ namespace LMS
                 btnEdit.Enabled = false;
                 btnRemove.Enabled = false;
                 btnEdit.Text = "Edit";
-                btnBack.Text = "Back";
+                btnBack.Enabled = false;
             }
-            else
-            {
-                Close();
-            }
+            
         }
 
         private void formBookMaintenance_Load(object sender, EventArgs e)
         {
+            RoundButton.roundbutton(this);
             LayoutFill();
+            ClearFields();
             loadBooks();
         }
 
@@ -194,6 +196,7 @@ namespace LMS
             if (btnEdit.Text == "Edit")
             {
                 btnEdit.Text = "Update";
+                btnBack.Enabled = true;
                 btnAddBook.Enabled = false;
                 btnRemove.Enabled = false;
                 txbBookTitle.Enabled = true;
@@ -201,6 +204,9 @@ namespace LMS
                 cmbCategory.Enabled = true;
                 tbxDesc.Enabled = true;
                 numQuantity.Enabled = true;
+                tbxDesc.BackColor = Color.White;
+                txbBookTitle.BackColor = Color.White;
+                txbAuthor.BackColor = Color.White;
             }
             else
             {
@@ -292,7 +298,7 @@ namespace LMS
             {
                 if (btnAddBook.Text == "Add Book")
                 {
-                    btnBack.Text = "Cancel";
+                    btnBack.Enabled = true;
                     btnAddBook.Text = "Save";
                     btnEdit.Enabled = false;
                     btnRemove.Enabled = false;
@@ -302,6 +308,9 @@ namespace LMS
                     tbxDesc.Enabled = true;
                     dgvBookList.Enabled = false;
                     numQuantity.Enabled = true;
+                    tbxDesc.BackColor = Color.White;
+                    txbBookTitle.BackColor = Color.White;
+                    txbAuthor.BackColor = Color.White;
                     txbBookTitle.Focus();
                 }
                 else
@@ -397,6 +406,16 @@ namespace LMS
         }
 
         private void numQuantity_ValueChanged(object sender, EventArgs e)
+        {
+
+        }
+
+        private void cmbCategory_SelectedIndexChanged(object sender, EventArgs e)
+        {
+
+        }
+
+        private void tbxDesc_TextChanged(object sender, EventArgs e)
         {
 
         }

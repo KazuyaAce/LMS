@@ -90,6 +90,7 @@
             this.txtFirstName.Name = "txtFirstName";
             this.txtFirstName.Size = new System.Drawing.Size(376, 24);
             this.txtFirstName.TabIndex = 18;
+            this.txtFirstName.TextChanged += new System.EventHandler(this.txtFirstName_TextChanged);
             // 
             // btnAdd
             // 
@@ -123,7 +124,7 @@
             this.btnBack.Name = "btnBack";
             this.btnBack.Size = new System.Drawing.Size(94, 35);
             this.btnBack.TabIndex = 16;
-            this.btnBack.Text = "Back";
+            this.btnBack.Text = "Cancel";
             this.btnBack.UseVisualStyleBackColor = false;
             this.btnBack.Click += new System.EventHandler(this.btnSave_Click);
             // 
@@ -216,6 +217,7 @@
             this.dgvUsers.Size = new System.Drawing.Size(474, 150);
             this.dgvUsers.TabIndex = 22;
             this.dgvUsers.CellClick += new System.Windows.Forms.DataGridViewCellEventHandler(this.dgvUsers_CellClick);
+            this.dgvUsers.CellContentClick += new System.Windows.Forms.DataGridViewCellEventHandler(this.dgvUsers_CellContentClick);
             // 
             // btnEdit
             // 

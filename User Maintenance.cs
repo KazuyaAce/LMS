@@ -23,10 +23,11 @@ namespace LMS
             txtContactNumber.Clear();
             txtStudentID.Clear();
 
-            btnBack.Text = "Back";
+            btnBack.Text = "Cancel";
             btnEdit.Text = "Edit";
             btnAdd.Text = "Add";
 
+            btnBack.Enabled = false;
             btnEdit.Enabled = false;
             btnRemove.Enabled = false;
             btnAdd.Enabled = true;
@@ -34,6 +35,11 @@ namespace LMS
             txtLastName.Enabled = false;
             txtContactNumber.Enabled = false;
             txtStudentID.Enabled = false;
+
+            txtFirstName.BackColor = Color.WhiteSmoke;
+            txtLastName.BackColor = Color.WhiteSmoke;
+            txtContactNumber.BackColor = Color.WhiteSmoke;
+            txtStudentID.BackColor = Color.WhiteSmoke;
         }
 
         public void loadUsers()
@@ -101,6 +107,7 @@ namespace LMS
 
         private void frmUserMaintenance_Load(object sender, EventArgs e)
         {
+            RoundButton.roundbutton(this);
             LayoutFill();
             resetFields();
             loadUsers();
@@ -113,10 +120,7 @@ namespace LMS
                 resetFields();
            
             }
-            else
-            {
-                Close();
-            }
+           
         }
         
 
@@ -125,12 +129,18 @@ namespace LMS
             if (btnAdd.Text == "Add")
             {
                 btnAdd.Text = "Save";
-                btnBack.Text = "Cancel";
+                
 
+                btnBack.Enabled = true;
                 txtFirstName.Enabled = true;
                 txtLastName.Enabled = true;
                 txtContactNumber.Enabled = true;
                 txtStudentID.Enabled = true;
+
+                txtFirstName.BackColor = Color.White;
+                txtLastName.BackColor = Color.White;
+                txtContactNumber.BackColor = Color.White;
+                txtStudentID.BackColor = Color.White;
                 txtFirstName.Focus();
             }
             else
@@ -193,12 +203,18 @@ namespace LMS
             if (btnEdit.Text == "Edit")
             {
                 btnEdit.Text = "Update";
-                btnBack.Text = "Cancel";
+                
 
+                btnBack.Enabled = true;
                 txtFirstName.Enabled = true;
                 txtLastName.Enabled = true;
                 txtContactNumber.Enabled = true;
                 txtStudentID.Enabled = true;
+
+                txtFirstName.BackColor = Color.White;
+                txtLastName.BackColor = Color.White;
+                txtContactNumber.BackColor = Color.White;
+                txtStudentID.BackColor = Color.White;
                 txtFirstName.Focus();
             }
             else 
@@ -265,6 +281,16 @@ namespace LMS
         }
 
         private void lblStudentID_Click(object sender, EventArgs e)
+        {
+
+        }
+
+        private void dgvUsers_CellContentClick(object sender, DataGridViewCellEventArgs e)
+        {
+
+        }
+
+        private void txtFirstName_TextChanged(object sender, EventArgs e)
         {
 
         }
