@@ -23,10 +23,13 @@ namespace LMS
             txbAuthor.Clear();
             cmbCategory.SelectedIndex = -1;
             tbxDesc.Clear();
+            txtISBN.Clear();
             tbxDesc.BackColor = Color.WhiteSmoke;
             txbBookTitle.BackColor = Color.WhiteSmoke;
             txbAuthor.BackColor = Color.WhiteSmoke;
+            txtISBN.BackColor = Color.WhiteSmoke;
 
+            txtISBN.Enabled = false;
             dgvBookList.Enabled = true;
             btnAddBook.Enabled = true;
             txbBookTitle.Enabled = false;
@@ -46,6 +49,7 @@ namespace LMS
             dgvBookList.DataSource = null;
             con.Open();
                 string query = @"SELECT 
+                            b.ISBN,
                             b.Book_ID,
                             b.Title, 
                             b.Author, 
@@ -63,6 +67,7 @@ namespace LMS
                 dgvBookList.DataSource = dt;
 
                 dgvBookList.Columns["Book_ID"].Visible = false;
+                dgvBookList.Columns["ISBN"].Visible = false;
                 dgvBookList.Columns["Title"].FillWeight = 220;
                 dgvBookList.Columns["Author"].FillWeight = 180;
                 dgvBookList.Columns["Category_name"].FillWeight = 120;
@@ -94,12 +99,13 @@ namespace LMS
 
             // text boxes stretch to the right edge
             int fieldW = Math.Max(200, W - fieldLeft - pad);
+            txtISBN.Width = fieldW;
             txbBookTitle.Width = fieldW;
             txbAuthor.Width = fieldW;
             tbxDesc.Width = fieldW;
 
             // labels line up on one right edge, next to their fields
-            foreach (Label l in new Label[] { label1, label2, label3, label4, lblQuantity })
+            foreach (Label l in new Label[] { label1, label2, label3, label4, label5, lblQuantity })
                 l.Left = labelRight - l.Width;
 
             // four buttons share the width equally
@@ -138,6 +144,7 @@ namespace LMS
 
         private void dgvBookList_CellClick(object sender, DataGridViewCellEventArgs e)
         {
+            txtISBN.Text = dgvBookList.CurrentRow.Cells["ISBN"].Value.ToString();
             txbBookTitle.Text = dgvBookList.CurrentRow.Cells["Title"].Value.ToString();
             txbAuthor.Text = dgvBookList.CurrentRow.Cells["Author"].Value.ToString();
             cmbCategory.Text = dgvBookList.CurrentRow.Cells["Category_name"].Value.ToString();
@@ -163,7 +170,7 @@ namespace LMS
                 btnAddBook.Enabled = false;
             btnEdit.Enabled = true;
             btnRemove.Enabled = true;
-            btnBack.Text = "Cancel";
+            btnBack.Enabled = true;
         }
 
         private void btnRemove_Click(object sender, EventArgs e)
@@ -196,6 +203,7 @@ namespace LMS
             if (btnEdit.Text == "Edit")
             {
                 btnEdit.Text = "Update";
+                txtISBN.Enabled = true;
                 btnBack.Enabled = true;
                 btnAddBook.Enabled = false;
                 btnRemove.Enabled = false;
@@ -207,10 +215,11 @@ namespace LMS
                 tbxDesc.BackColor = Color.White;
                 txbBookTitle.BackColor = Color.White;
                 txbAuthor.BackColor = Color.White;
+                txtISBN.BackColor = Color.White;
             }
             else
             {
-                if (string.IsNullOrEmpty(tbxDesc.Text) || string.IsNullOrEmpty(txbAuthor.Text) || string.IsNullOrEmpty(txbBookTitle.Text))
+                if (string.IsNullOrEmpty(txtISBN.Text) || string.IsNullOrEmpty(tbxDesc.Text) || string.IsNullOrEmpty(txbAuthor.Text) || string.IsNullOrEmpty(txbBookTitle.Text))
                 {
                     MessageBox.Show("Please fill in all fields.", "Incomplete Information", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                     return;
@@ -225,9 +234,10 @@ namespace LMS
                 object catObj = cmd.ExecuteScalar();
                 int categoryId = Convert.ToInt32(cmd.ExecuteScalar());
 
-                string updateBookQuery = @"UPDATE TBL_Books SET Title = @Title, Author = @Author, Category_ID = @CategoryID, Description = @Description WHERE Book_ID = @BookID";
+                string updateBookQuery = @"UPDATE TBL_Books SET ISBN = @ISBN,Title = @Title, Author = @Author, Category_ID = @CategoryID, Description = @Description WHERE Book_ID = @BookID";
 
                     cmd = new SqlCommand(updateBookQuery, con);
+                    cmd.Parameters.AddWithValue("@ISBN", txtISBN.Text);
                     cmd.Parameters.AddWithValue("@Title", txbBookTitle.Text);
                     cmd.Parameters.AddWithValue("@Author", txbAuthor.Text);
                     cmd.Parameters.AddWithValue("@CategoryID", categoryId);
@@ -299,6 +309,7 @@ namespace LMS
                 if (btnAddBook.Text == "Add Book")
                 {
                     btnBack.Enabled = true;
+                    txtISBN.Enabled = true;
                     btnAddBook.Text = "Save";
                     btnEdit.Enabled = false;
                     btnRemove.Enabled = false;
@@ -311,11 +322,12 @@ namespace LMS
                     tbxDesc.BackColor = Color.White;
                     txbBookTitle.BackColor = Color.White;
                     txbAuthor.BackColor = Color.White;
+                    txtISBN.BackColor = Color.White;
                     txbBookTitle.Focus();
                 }
                 else
                 {
-                    if (string.IsNullOrEmpty(tbxDesc.Text) || string.IsNullOrEmpty(txbAuthor.Text) || string.IsNullOrEmpty(txbBookTitle.Text))
+                    if (string.IsNullOrEmpty(txtISBN.Text) || string.IsNullOrEmpty(tbxDesc.Text) || string.IsNullOrEmpty(txbAuthor.Text) || string.IsNullOrEmpty(txbBookTitle.Text))
                     {
                         MessageBox.Show("Please fill in all fields.", "Incomplete Information", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                         return;
@@ -327,7 +339,8 @@ namespace LMS
                     cmd.Parameters.AddWithValue("@Category", cmbCategory.Text);
                     int categoryId = Convert.ToInt32(cmd.ExecuteScalar());
 
-                    cmd.CommandText = "INSERT INTO TBL_Books (Title, Author, Category_ID, Description) VALUES (@Title, @Author, @CategoryID, @Description) SELECT SCOPE_IDENTITY()";
+                    cmd.CommandText = "INSERT INTO TBL_Books (ISBN,Title, Author, Category_ID, Description) VALUES (@ISBN,@Title, @Author, @CategoryID, @Description) SELECT SCOPE_IDENTITY()";
+                    cmd.Parameters.AddWithValue("@ISBN", txtISBN.Text);
                     cmd.Parameters.AddWithValue("@Title", txbBookTitle.Text);
                     cmd.Parameters.AddWithValue("@Author", txbAuthor.Text);
                     cmd.Parameters.AddWithValue("@CategoryID", categoryId);
@@ -381,6 +394,7 @@ namespace LMS
                     dgvBookList.Columns["Author"].FillWeight = 180;
                     dgvBookList.Columns["Category_Name"].FillWeight = 120;
                     dgvBookList.Columns["Description"].FillWeight = 250;
+                    dgvBookList.Columns["ISBN"].Visible = false;
 
                     con.Close();
                 }
@@ -416,6 +430,16 @@ namespace LMS
         }
 
         private void tbxDesc_TextChanged(object sender, EventArgs e)
+        {
+
+        }
+
+        private void txtISBN_TextChanged(object sender, EventArgs e)
+        {
+
+        }
+
+        private void dgvBookList_CellContentClick(object sender, DataGridViewCellEventArgs e)
         {
 
         }

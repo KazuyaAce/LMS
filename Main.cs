@@ -31,6 +31,7 @@ namespace LMS
         {
             con.Open();
             cmd.CommandText = @"SELECT 
+                            b.ISBN,
                             b.Book_ID,
                             b.Title, 
                             b.Author, 
@@ -43,12 +44,13 @@ namespace LMS
                          FROM TBL_Books b
                          INNER JOIN TBL_Category c ON b.Category_ID = c.Category_ID
                          LEFT JOIN TBL_Book_Copies cp ON b.Book_ID = cp.Book_ID
-                         GROUP BY b.Book_ID, b.Title, b.Author, c.Category_Name, b.Description
+                         GROUP BY b.Book_ID, b.Title, b.Author, c.Category_Name, b.Description, b.ISBN
                          ORDER BY LTRIM(b.Title) ASC, [Status] DESC";
             SqlDataAdapter da = new SqlDataAdapter(cmd);
             DataTable dt = new DataTable();
             da.Fill(dt);
             dgvBookList.DataSource = dt;
+            dgvBookList.Columns["ISBN"].Visible = false;
             dgvBookList.Columns["Book_ID"].Visible = false;
             dgvBookList.Columns["Description"].Visible = false;
             con.Close();
@@ -69,6 +71,7 @@ namespace LMS
             dgvBookList.AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill;
             dgvBookList.DataBindingComplete += (s, ev) =>
             {
+               
                 dgvBookList.Columns["Title"].FillWeight = 40;
                 dgvBookList.Columns["Author"].FillWeight = 30;
                 dgvBookList.Columns["Category_Name"].FillWeight = 15;
@@ -115,7 +118,7 @@ namespace LMS
                 cmbCategory.SelectedIndex = 0;
 
                 con.Open();
-                String query = "SELECT b.Title, b.Author, c.Category_Name, b.Description, CASE WHEN COUNT(CASE WHEN cp.Status = 'Available' THEN 1 END) > 0 THEN 'Available' ELSE 'Borrowed' END AS [Status] FROM TBL_Books b INNER JOIN TBL_Category c ON b.Category_ID = c.Category_ID LEFT JOIN TBL_Book_Copies cp ON b.Book_ID = cp.Book_ID WHERE b.Title LIKE @keyword OR b.Author LIKE @keyword GROUP BY b.Book_ID, b.Title, b.Author, c.Category_Name, b.Description";
+                String query = "SELECT b.ISBN, b.Title, b.Author, c.Category_Name, b.Description, CASE WHEN COUNT(CASE WHEN cp.Status = 'Available' THEN 1 END) > 0 THEN 'Available' ELSE 'Borrowed' END AS [Status] FROM TBL_Books b INNER JOIN TBL_Category c ON b.Category_ID = c.Category_ID LEFT JOIN TBL_Book_Copies cp ON b.Book_ID = cp.Book_ID WHERE b.Title LIKE @keyword OR b.Author LIKE @keyword GROUP BY b.Book_ID, b.Title, b.Author, c.Category_Name, b.Description, b.ISBN";
 
                 using (SqlCommand cmd = new SqlCommand(query, con))
                 {
@@ -137,6 +140,7 @@ namespace LMS
             {
                 DataGridViewRow selectedRow = dgvBookList.CurrentRow;
 
+                string ISBN = selectedRow.Cells["ISBN"].Value.ToString();
                 string title = selectedRow.Cells["Title"].Value.ToString();
                 string author = selectedRow.Cells["Author"].Value.ToString();
                 string category = selectedRow.Cells["Category_Name"].Value.ToString();
@@ -145,7 +149,7 @@ namespace LMS
 
 
 
-                Details detailWindow = new Details(title, author, category, description, status);
+                Details detailWindow = new Details(ISBN, title, author, category, description, status);
                 detailWindow.ShowDialog();
             }
             else
@@ -182,7 +186,7 @@ namespace LMS
             else
             {
                 con.Open();
-                String query = "SELECT b.Title, b.Author, c.Category_Name, b.Description, CASE WHEN COUNT(CASE WHEN cp.Status = 'Available' THEN 1 END) > 0 THEN 'Available' ELSE 'Borrowed' END AS [Status] FROM TBL_Books b INNER JOIN TBL_Category c ON b.Category_ID = c.Category_ID LEFT JOIN TBL_Book_Copies cp ON b.Book_ID = cp.Book_ID WHERE c.Category_Name = @CategoryName GROUP BY b.Book_ID, b.Title, b.Author, c.Category_Name, b.Description ORDER BY b.Title ASC";
+                String query = "SELECT b.ISBN, b.Title, b.Author, c.Category_Name, b.Description, CASE WHEN COUNT(CASE WHEN cp.Status = 'Available' THEN 1 END) > 0 THEN 'Available' ELSE 'Borrowed' END AS [Status] FROM TBL_Books b INNER JOIN TBL_Category c ON b.Category_ID = c.Category_ID LEFT JOIN TBL_Book_Copies cp ON b.Book_ID = cp.Book_ID WHERE c.Category_Name = @CategoryName GROUP BY b.Book_ID, b.Title, b.Author, c.Category_Name, b.Description, b.ISBN ORDER BY b.Title ASC";
 
                 using (SqlCommand cmd = new SqlCommand(query, con))
                 {

@@ -16,10 +16,11 @@ namespace LMS
         string connectionString = Db.ConnectionString;
 
         private string bookTitle;
-        public Details(string title, string author, string category, string description, string status)
+        public Details(string ISBN,string title, string author, string category, string description, string status)
         {
             InitializeComponent();
             Theme.Apply(this);
+            lblISBN.Text = "ISBN: " + ISBN;
             lblTitle.Text = title;
             lblAuthor.Text = author;
             lblCategoryInput.Text = category;
