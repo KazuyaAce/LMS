@@ -21,17 +21,24 @@ namespace LMS
                         btn.FlatStyle = FlatStyle.Flat;
                         btn.FlatAppearance.BorderSize = 0;
 
-                        GraphicsPath path = new GraphicsPath();
-                        float curveSize = radius * 2F;
+                        if (btn.Width <= 0 || btn.Height <= 0) continue;
 
-                        path.StartFigure();
-                        path.AddArc(0, 0, curveSize, curveSize, 180, 90);
-                        path.AddArc(btn.Width - curveSize, 0, curveSize, curveSize, 270, 90);
-                        path.AddArc(btn.Width - curveSize, btn.Height - curveSize, curveSize, curveSize, 0, 90);
-                        path.AddArc(0, btn.Height - curveSize, curveSize, curveSize, 90, 90);
-                        path.CloseFigure();
+                        float curveSize = Math.Min(radius * 2F, Math.Min(btn.Width, btn.Height));
+                        if (curveSize <= 0) continue;
 
-                        btn.Region = new Region(path);
+                        using (GraphicsPath path = new GraphicsPath())
+                        {
+                            path.StartFigure();
+                            path.AddArc(0, 0, curveSize, curveSize, 180, 90);
+                            path.AddArc(btn.Width - curveSize, 0, curveSize, curveSize, 270, 90);
+                            path.AddArc(btn.Width - curveSize, btn.Height - curveSize, curveSize, curveSize, 0, 90);
+                            path.AddArc(0, btn.Height - curveSize, curveSize, curveSize, 90, 90);
+                            path.CloseFigure();
+
+                            Region oldRegion = btn.Region;
+                            btn.Region = new Region(path);
+                            if (oldRegion != null) oldRegion.Dispose();
+                        }
                     }
                 }
             }

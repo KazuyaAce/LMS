@@ -32,8 +32,11 @@ CREATE TABLE TBL_Records (
     Record_ID   INT IDENTITY PRIMARY KEY,
     User_ID     INT NOT NULL REFERENCES TBL_Users(User_ID),
     Copy_ID     INT NOT NULL REFERENCES TBL_Book_Copies(Copy_ID),
-    Borrow_Date DATE,
-    Return_Date DATE            -- due date
+    Borrow_Date  DATE,
+    Due_Date     DATE,                              -- deadline
+    Return_Date  DATE NULL,                         -- day it actually came back (empty until returned)
+    Is_Lost      BIT NOT NULL DEFAULT 0,            -- 1 = reported lost (kept for history)
+    Return_Notes NVARCHAR(500) NULL                 -- how a lost book was returned
 );
 GO
 

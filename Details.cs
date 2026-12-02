@@ -15,8 +15,8 @@ namespace LMS
     {
         string connectionString = Db.ConnectionString;
 
-        private string bookTitle;
-        public Details(string ISBN,string title, string author, string category, string description, string status)
+        private readonly int _bookId;
+        public Details(int bookId, string ISBN, string title, string author, string category, string description, string status)
         {
             InitializeComponent();
             Theme.Apply(this);
@@ -27,7 +27,7 @@ namespace LMS
             lblDescription.Text = description;
             lblAvailableInput.Text = status;
 
-            this.bookTitle = title;
+            this._bookId = bookId;
         }
 
         private void btnBack_Click(object sender, EventArgs e)
@@ -53,23 +53,31 @@ namespace LMS
                     
                     string countQuery = @"SELECT 
                                             COUNT(c.Copy_ID) AS Total,
-                                            COUNT(CASE WHEN c.Status = 'Available' THEN 1 END) AS Available
+                                            COUNT(CASE WHEN c.Status = 'Available' THEN 1 END) AS Available,
+                                            COUNT(CASE WHEN c.Status = 'Lost' THEN 1 END) AS Lost
                                           FROM TBL_Book_Copies c
-                                          INNER JOIN TBL_Books b ON c.Book_ID = b.Book_ID
-                                          WHERE b.Title = @Title";
+                                          WHERE c.Book_ID = @BookID";
 
                     using (SqlCommand cmd = new SqlCommand(countQuery, con))
                     {
-                        cmd.Parameters.AddWithValue("@Title", bookTitle);
+                        cmd.Parameters.AddWithValue("@BookID", _bookId);
                         using (SqlDataReader reader = cmd.ExecuteReader())
                         {
                             if (reader.Read())
                             {
                                 int totalCopies = Convert.ToInt32(reader["Total"]);
                                 int availableCopies = Convert.ToInt32(reader["Available"]);
+                                int lostCopies = Convert.ToInt32(reader["Lost"]);
 
-                                
-                                if (availableCopies <= 0)
+                                if (totalCopies == 0)
+                                {
+                                    lblAvailableInput.Text = "No copies in inventory (0 copies)";
+                                }
+                                else if (lostCopies == totalCopies)
+                                {
+                                    lblAvailableInput.Text = "Lost (all " + totalCopies + " copies are lost)";
+                                }
+                                else if (availableCopies <= 0)
                                 {
                                     lblAvailableInput.Text = "Borrowed (0 out of " + totalCopies + " available)";
                                 }

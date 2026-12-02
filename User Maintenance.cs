@@ -31,6 +31,7 @@ namespace LMS
             btnEdit.Enabled = false;
             btnRemove.Enabled = false;
             btnAdd.Enabled = true;
+            dgvUsers.Enabled = true;
             txtFirstName.Enabled = false;
             txtLastName.Enabled = false;
             txtContactNumber.Enabled = false;
@@ -44,7 +45,6 @@ namespace LMS
 
         public void loadUsers()
         {
-            con.Open();
             string query = @"SELECT 
                             u.User_ID,
                             u.FirstName,
@@ -53,20 +53,26 @@ namespace LMS
                             u.Student_ID
                          FROM TBL_Users u";
 
-            using (SqlCommand cmd = new SqlCommand(query, con))
+            try
             {
-                SqlDataAdapter da = new SqlDataAdapter(cmd);
-                DataTable dt = new DataTable();
-                da.Fill(dt);
-                dgvUsers.DataSource = dt;
+                con.Open();
+                using (SqlCommand queryCmd = new SqlCommand(query, con))
+                {
+                    SqlDataAdapter da = new SqlDataAdapter(queryCmd);
+                    DataTable dt = new DataTable();
+                    da.Fill(dt);
+                    dgvUsers.DataSource = dt;
 
-                dgvUsers.Columns["User_ID"].Visible = false;
-                dgvUsers.Columns["FirstName"].FillWeight = 100;
-                dgvUsers.Columns["LastName"].FillWeight = 100;
-                dgvUsers.Columns["ContactNumber"].FillWeight = 100;
-                dgvUsers.Columns["Student_ID"].FillWeight = 120;
-
-                con.Close();
+                    if (dgvUsers.Columns.Contains("User_ID")) dgvUsers.Columns["User_ID"].Visible = false;
+                    if (dgvUsers.Columns.Contains("FirstName")) dgvUsers.Columns["FirstName"].FillWeight = 100;
+                    if (dgvUsers.Columns.Contains("LastName")) dgvUsers.Columns["LastName"].FillWeight = 100;
+                    if (dgvUsers.Columns.Contains("ContactNumber")) dgvUsers.Columns["ContactNumber"].FillWeight = 100;
+                    if (dgvUsers.Columns.Contains("Student_ID")) dgvUsers.Columns["Student_ID"].FillWeight = 120;
+                }
+            }
+            finally
+            {
+                if (con.State != ConnectionState.Closed) con.Close();
             }
         }
         public frmUserMaintenance()
@@ -74,6 +80,7 @@ namespace LMS
             InitializeComponent();
             Theme.Apply(this);
 
+            dgvUsers.MultiSelect = false;
             dgvUsers.AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill;
             this.Resize += (s, e) => LayoutFill();
 
@@ -103,14 +110,41 @@ namespace LMS
 
             int gridTop = 261;
             dgvUsers.SetBounds(pad, gridTop, W - 2 * pad, Math.Max(80, H - pad - gridTop));
+            RoundButton.roundbutton(this);
         }
 
         private void frmUserMaintenance_Load(object sender, EventArgs e)
         {
-            RoundButton.roundbutton(this);
             LayoutFill();
             resetFields();
             loadUsers();
+        }
+
+        private bool ValidateUserInputs()
+        {
+            string first = txtFirstName.Text.Trim();
+            string last = txtLastName.Text.Trim();
+            string contact = txtContactNumber.Text.Trim();
+            string studentId = txtStudentID.Text.Trim();
+
+            if (string.IsNullOrEmpty(first) || string.IsNullOrEmpty(last) || string.IsNullOrEmpty(contact) || string.IsNullOrEmpty(studentId))
+            {
+                MessageBox.Show("Please fill in all fields.", "Incomplete Information", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return false;
+            }
+            if (!contact.All(char.IsDigit))
+            {
+                MessageBox.Show("Contact Number must be numbers only!", "Invalid Input", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                txtContactNumber.Focus();
+                return false;
+            }
+            if (studentId.StartsWith("-") || studentId.EndsWith("-") || !studentId.All(c => char.IsDigit(c) || c == '-') || !studentId.Any(char.IsDigit))
+            {
+                MessageBox.Show("Student ID must contain numbers only (hyphens allowed, e.g. 2024-0001)!", "Invalid Input", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                txtStudentID.Focus();
+                return false;
+            }
+            return true;
         }
 
         private void btnSave_Click(object sender, EventArgs e)
@@ -118,19 +152,16 @@ namespace LMS
             if (btnBack.Text == "Cancel")
             {
                 resetFields();
-           
             }
-           
         }
-        
 
         private void btnCancel_Click(object sender, EventArgs e)
         {
             if (btnAdd.Text == "Add")
             {
                 btnAdd.Text = "Save";
-                
 
+                dgvUsers.Enabled = false;
                 btnBack.Enabled = true;
                 txtFirstName.Enabled = true;
                 txtLastName.Enabled = true;
@@ -145,66 +176,67 @@ namespace LMS
             }
             else
             {
-                if (string.IsNullOrEmpty(txtFirstName.Text) || string.IsNullOrEmpty(txtLastName.Text) || string.IsNullOrEmpty(txtContactNumber.Text) || string.IsNullOrEmpty(txtStudentID.Text))
+                if (!ValidateUserInputs()) return;
+
+                bool added = false;
+                try
                 {
-                    MessageBox.Show("Please fill in all fields.", "Incomplete Information", MessageBoxButtons.OK, MessageBoxIcon.Warning);
-                    return;
+                    con.Open();
+                    string query = "INSERT INTO TBL_Users (FirstName, LastName, ContactNumber, Student_ID) VALUES (@FirstName, @LastName, @ContactNumber, @StudentID); SELECT SCOPE_IDENTITY();";
+
+                    using (SqlCommand insertCmd = new SqlCommand(query, con))
+                    {
+                        insertCmd.Parameters.AddWithValue("@FirstName", txtFirstName.Text.Trim());
+                        insertCmd.Parameters.AddWithValue("@LastName", txtLastName.Text.Trim());
+                        insertCmd.Parameters.AddWithValue("@ContactNumber", txtContactNumber.Text.Trim());
+                        insertCmd.Parameters.AddWithValue("@StudentID", txtStudentID.Text.Trim());
+                        insertCmd.ExecuteScalar();
+                    }
+                    added = true;
                 }
-                if (!long.TryParse(txtContactNumber.Text, out _))
+                catch (Exception ex)
                 {
-                    MessageBox.Show("Contact Number must be numbers only!", "Invalid Input", MessageBoxButtons.OK, MessageBoxIcon.Warning);
-                    txtContactNumber.Focus();
-                    return;
+                    MessageBox.Show("Could not add user:\n" + ex.Message, "Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
                 }
-                if (!long.TryParse(txtStudentID.Text, out _))
+                finally
                 {
-                    MessageBox.Show("Student ID must be numbers only!", "Invalid Input", MessageBoxButtons.OK, MessageBoxIcon.Warning);
-                    txtStudentID.Focus();
-                    return;
+                    if (con.State != ConnectionState.Closed) con.Close();
                 }
 
-                con.Open();
-
-                string query = "INSERT INTO TBL_Users (FirstName, LastName, ContactNumber, Student_ID) VALUES (@FirstName, @LastName, @ContactNumber, @StudentID) SELECT SCOPE_IDENTITY()";
-                
-                cmd = new SqlCommand(query, con);
-                cmd.Parameters.AddWithValue("@FirstName", txtFirstName.Text);
-                cmd.Parameters.AddWithValue("@LastName", txtLastName.Text);
-                cmd.Parameters.AddWithValue("@ContactNumber", txtContactNumber.Text);
-                cmd.Parameters.AddWithValue("@StudentID", txtStudentID.Text);
-
-                object result = cmd.ExecuteScalar();
-                int newUserId = Convert.ToInt32(result);
-
-                
-                con.Close();
-
-                MessageBox.Show("User added successfully!", "Success", MessageBoxButtons.OK, MessageBoxIcon.Information);
-                resetFields();
-                loadUsers();
+                if (added)
+                {
+                    MessageBox.Show("User added successfully!", "Success", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                    resetFields();
+                    loadUsers();
+                }
             }
         }
 
         private void dgvUsers_CellClick(object sender, DataGridViewCellEventArgs e)
         {
-            txtFirstName.Text = dgvUsers.CurrentRow.Cells["FirstName"].Value.ToString();
-            txtLastName.Text = dgvUsers.CurrentRow.Cells["LastName"].Value.ToString();
-            txtContactNumber.Text = dgvUsers.CurrentRow.Cells["ContactNumber"].Value.ToString();
-            txtStudentID.Text = dgvUsers.CurrentRow.Cells["Student_ID"].Value.ToString();
+            if (e.RowIndex < 0 || dgvUsers.CurrentRow == null) return;
+
+            txtFirstName.Text = Convert.ToString(dgvUsers.CurrentRow.Cells["FirstName"].Value);
+            txtLastName.Text = Convert.ToString(dgvUsers.CurrentRow.Cells["LastName"].Value);
+            txtContactNumber.Text = Convert.ToString(dgvUsers.CurrentRow.Cells["ContactNumber"].Value);
+            txtStudentID.Text = Convert.ToString(dgvUsers.CurrentRow.Cells["Student_ID"].Value);
 
             btnAdd.Enabled = false;
             btnEdit.Enabled = true;
             btnRemove.Enabled = true;
             btnBack.Text = "Cancel";
+            btnBack.Enabled = true;
         }
 
         private void btnEdit_Click(object sender, EventArgs e)
         {
             if (btnEdit.Text == "Edit")
             {
+                if (dgvUsers.CurrentRow == null) return;
                 btnEdit.Text = "Update";
-                
 
+                dgvUsers.Enabled = false;
+                btnRemove.Enabled = false;
                 btnBack.Enabled = true;
                 txtFirstName.Enabled = true;
                 txtLastName.Enabled = true;
@@ -217,66 +249,77 @@ namespace LMS
                 txtStudentID.BackColor = Color.White;
                 txtFirstName.Focus();
             }
-            else 
+            else
             {
-            if (string.IsNullOrEmpty(txtFirstName.Text) || string.IsNullOrEmpty(txtLastName.Text) || string.IsNullOrEmpty(txtContactNumber.Text) || string.IsNullOrEmpty(txtStudentID.Text))
+                if (dgvUsers.CurrentRow == null) return;
+                if (!ValidateUserInputs()) return;
+
+                bool updated = false;
+                try
                 {
-                    MessageBox.Show("Please fill in all fields.", "Incomplete Information", MessageBoxButtons.OK, MessageBoxIcon.Warning);
-                    return;
+                    con.Open();
+                    string query = "UPDATE TBL_Users SET FirstName = @FirstName, LastName = @LastName, ContactNumber = @ContactNumber, Student_ID = @StudentID WHERE User_ID = @UserID";
+                    using (SqlCommand updateCmd = new SqlCommand(query, con))
+                    {
+                        updateCmd.Parameters.AddWithValue("@FirstName", txtFirstName.Text.Trim());
+                        updateCmd.Parameters.AddWithValue("@LastName", txtLastName.Text.Trim());
+                        updateCmd.Parameters.AddWithValue("@ContactNumber", txtContactNumber.Text.Trim());
+                        updateCmd.Parameters.AddWithValue("@StudentID", txtStudentID.Text.Trim());
+                        updateCmd.Parameters.AddWithValue("@UserID", dgvUsers.CurrentRow.Cells["User_ID"].Value);
+                        updateCmd.ExecuteNonQuery();
+                    }
+                    updated = true;
                 }
-            if (!long.TryParse(txtContactNumber.Text, out _))
+                catch (Exception ex)
                 {
-                    MessageBox.Show("Contact Number must be numbers only!", "Invalid Input", MessageBoxButtons.OK, MessageBoxIcon.Warning);
-                    txtContactNumber.Focus();
-                    return;
+                    MessageBox.Show("Could not update user:\n" + ex.Message, "Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
                 }
-            if (!long.TryParse(txtStudentID.Text, out _))
+                finally
                 {
-                    MessageBox.Show("Student ID must be numbers only!", "Invalid Input", MessageBoxButtons.OK, MessageBoxIcon.Warning);
-                    txtStudentID.Focus();
-                    return;
+                    if (con.State != ConnectionState.Closed) con.Close();
                 }
 
-                con.Open();
-                string query = "UPDATE TBL_Users SET FirstName = @FirstName, LastName = @LastName, ContactNumber = @ContactNumber, Student_ID = @StudentID WHERE User_ID = @UserID";
-                using (SqlCommand cmd = new SqlCommand(query, con))
+                if (updated)
                 {
-                    cmd.Parameters.AddWithValue("@FirstName", txtFirstName.Text);
-                    cmd.Parameters.AddWithValue("@LastName", txtLastName.Text);
-                    cmd.Parameters.AddWithValue("@ContactNumber", txtContactNumber.Text);
-                    cmd.Parameters.AddWithValue("@StudentID", txtStudentID.Text);
-                    cmd.Parameters.AddWithValue("@UserID", dgvUsers.CurrentRow.Cells["User_ID"].Value);
-                    cmd.ExecuteNonQuery();
+                    MessageBox.Show("User updated successfully!", "Success", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                    resetFields();
+                    loadUsers();
                 }
-                con.Close();
-                resetFields();
-                loadUsers();
             }
-
         }
 
         private void btnRemove_Click(object sender, EventArgs e)
         {
+            if (dgvUsers.CurrentRow == null) return;
+
+            DialogResult result = MessageBox.Show("Are you sure you want to remove this User?", "Confirm Removal", MessageBoxButtons.YesNo, MessageBoxIcon.Warning);
+            if (result != DialogResult.Yes) return;
+
+            bool removed = false;
             try
             {
-                DialogResult result = MessageBox.Show("Are you sure you want to remove this User?", "Confirm Removal", MessageBoxButtons.YesNo, MessageBoxIcon.Warning);
-                if (result == DialogResult.Yes)
+                con.Open();
+                string query = "DELETE FROM TBL_Users WHERE User_ID = @UserID";
+                using (SqlCommand delCmd = new SqlCommand(query, con))
                 {
-                    con.Open();
-                    string query = "DELETE FROM TBL_Users WHERE User_ID = @UserID";
-                    using (SqlCommand cmd = new SqlCommand(query, con))
-                    {
-                        cmd.Parameters.AddWithValue("@UserID", dgvUsers.CurrentRow.Cells["User_ID"].Value);
-                        cmd.ExecuteNonQuery();
-                    }
-                    con.Close();
-                    loadUsers();
-                    resetFields();
+                    delCmd.Parameters.AddWithValue("@UserID", dgvUsers.CurrentRow.Cells["User_ID"].Value);
+                    delCmd.ExecuteNonQuery();
                 }
+                removed = true;
             }
-            catch (Exception ex)
+            catch (Exception)
             {
                 MessageBox.Show("The user could not be removed.(Still in use or have records)", "Error removing user", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            }
+            finally
+            {
+                if (con.State != ConnectionState.Closed) con.Close();
+            }
+
+            if (removed)
+            {
+                loadUsers();
+                resetFields();
             }
         }
 
