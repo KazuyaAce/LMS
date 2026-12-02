@@ -29,14 +29,24 @@ namespace LMS
                 con.Open();
 
                 
-                string query = @"SELECT 
+                string query = @"UPDATE c
+                                SET c.Status = 'Overdue'
+                                FROM TBL_Book_Copies c
+                                INNER JOIN TBL_Records r ON c.Copy_ID = r.Copy_ID
+                                WHERE c.Status = 'Borrowed'
+                                AND r.Return_Date < CAST(GETDATE() AS DATE);
+                            
+                            SELECT 
                             u.Student_ID, 
                             (u.LastName + ', ' + u.FirstName) AS [Borrower Name], 
                             r.Record_ID,
                             b.Title AS [Book Title], 
                             r.Borrow_Date AS [Borrow Date], 
                             r.Return_Date AS [Due Date], 
-                            c.Status AS [Status]
+                            CASE 
+                            WHEN c.Status = 'Borrowed' AND r.Return_Date < CAST(GETDATE() AS DATE) THEN 'Overdue'
+                            ELSE c.Status
+                         END AS [Status]
                          FROM TBL_Records r
                          INNER JOIN TBL_Users u ON r.User_ID = u.User_ID
                          INNER JOIN TBL_Book_Copies c ON r.Copy_ID = c.Copy_ID
@@ -63,9 +73,9 @@ namespace LMS
                 dgvRecords.Columns["Due Date"].DefaultCellStyle.Format = "dd/MM/yy";
             }
 
-            dgvRecords.Columns["Record_ID"].Visible = false;
-                dgvRecords.Columns["Student_ID"].FillWeight = 100;
-                dgvRecords.Columns["Borrower Name"].FillWeight = 180;
+                dgvRecords.Columns["Record_ID"].Visible = false;
+            dgvRecords.Columns["Student_ID"].HeaderText = "School_ID";
+            dgvRecords.Columns["Borrower Name"].FillWeight = 180;
                 dgvRecords.Columns["Book Title"].FillWeight = 220;
                 dgvRecords.Columns["Borrow Date"].FillWeight = 110;
                 dgvRecords.Columns["Due Date"].FillWeight = 110;

@@ -64,7 +64,7 @@ namespace LMS
                 dgvUsers.Columns["FirstName"].FillWeight = 100;
                 dgvUsers.Columns["LastName"].FillWeight = 100;
                 dgvUsers.Columns["ContactNumber"].FillWeight = 100;
-                dgvUsers.Columns["Student_ID"].FillWeight = 120;
+                dgvUsers.Columns["Student_ID"].HeaderText = "School_ID";
 
                 con.Close();
             }
@@ -90,7 +90,7 @@ namespace LMS
             const int pad = 24, gap = 16, labelRight = 106, fieldLeft = 122;
 
             int fieldW = Math.Max(200, W - fieldLeft - pad);
-            foreach (TextBox tb in new TextBox[] { txtFirstName, txtLastName, txtContactNumber, txtStudentID })
+            foreach (TextBox tb in new TextBox[] { txtFirstName, txtLastName, txtContactNumber })
                 tb.Width = fieldW;
 
             foreach (Label l in new Label[] { lblFirstName, lblLastName, lblContactNumber, lblStudentID })
