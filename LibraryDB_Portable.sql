@@ -48,8 +48,11 @@ CREATE TABLE [dbo].[TBL_Records](
     [Record_ID]   [int] IDENTITY(1,1) NOT NULL PRIMARY KEY,
     [User_ID]     [int] NOT NULL FOREIGN KEY REFERENCES [dbo].[TBL_Users]([User_ID]),
     [Copy_ID]     [int] NOT NULL FOREIGN KEY REFERENCES [dbo].[TBL_Book_Copies]([Copy_ID]),
-    [Borrow_Date] [date] NULL,
-    [Return_Date] [date] NULL
+    [Borrow_Date]  [date] NULL,
+    [Due_Date]     [date] NULL,
+    [Return_Date]  [date] NULL,
+    [Is_Lost]      [bit] NOT NULL DEFAULT (0),
+    [Return_Notes] [nvarchar](500) NULL
 );
 GO
 

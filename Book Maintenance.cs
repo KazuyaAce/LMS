@@ -16,6 +16,7 @@ namespace LMS
         string connectionString = Db.ConnectionString;
         SqlConnection con;
         SqlCommand cmd;
+        private bool _suppressSearch = false;
 
         private void ClearFields()
         {
@@ -41,14 +42,14 @@ namespace LMS
             numQuantity.Enabled = false;
             btnBack.Enabled = false;
             btnAddBook.Text = "Add Book";
+            btnEdit.Text = "Edit";
             numQuantity.Value = 1;
         }
 
-        public void loadBooks()
+        public void loadBooks(string searchKeyword = null)
         {
-            dgvBookList.DataSource = null;
-            con.Open();
-                string query = @"SELECT 
+            bool hasSearch = !string.IsNullOrWhiteSpace(searchKeyword) && searchKeyword != "Search";
+            string query = @"SELECT 
                             b.ISBN,
                             b.Book_ID,
                             b.Title, 
@@ -56,32 +57,47 @@ namespace LMS
                             c.Category_name, 
                             b.Description
                          FROM TBL_Books b
-                         INNER JOIN TBL_Category c ON b.Category_ID = c.Category_ID
-                         ORDER BY LTRIM(b.Title) ASC";
+                         INNER JOIN TBL_Category c ON b.Category_ID = c.Category_ID"
+                         + (hasSearch ? " WHERE b.Title LIKE @keyword OR b.Author LIKE @keyword" : "")
+                         + " ORDER BY LTRIM(b.Title) ASC";
 
-            using (SqlCommand cmd = new SqlCommand(query, con))
+            try
             {
-                SqlDataAdapter da = new SqlDataAdapter(cmd);
-                DataTable dt = new DataTable();
-                da.Fill(dt);
-                dgvBookList.DataSource = dt;
+                dgvBookList.DataSource = null;
+                con.Open();
+                using (SqlCommand queryCmd = new SqlCommand(query, con))
+                {
+                    if (hasSearch)
+                    {
+                        queryCmd.Parameters.AddWithValue("@keyword", "%" + searchKeyword + "%");
+                    }
 
-                dgvBookList.Columns["Book_ID"].Visible = false;
-                dgvBookList.Columns["ISBN"].Visible = false;
-                dgvBookList.Columns["Title"].FillWeight = 220;
-                dgvBookList.Columns["Author"].FillWeight = 180;
-                dgvBookList.Columns["Category_name"].FillWeight = 120;
-                dgvBookList.Columns["Description"].FillWeight = 250;
+                    SqlDataAdapter da = new SqlDataAdapter(queryCmd);
+                    DataTable dt = new DataTable();
+                    da.Fill(dt);
+                    dgvBookList.DataSource = dt;
 
-                con.Close();
+                    if (dgvBookList.Columns.Contains("Book_ID")) dgvBookList.Columns["Book_ID"].Visible = false;
+                    if (dgvBookList.Columns.Contains("ISBN")) dgvBookList.Columns["ISBN"].Visible = false;
+                    if (dgvBookList.Columns.Contains("Title")) dgvBookList.Columns["Title"].FillWeight = 220;
+                    if (dgvBookList.Columns.Contains("Author")) dgvBookList.Columns["Author"].FillWeight = 180;
+                    if (dgvBookList.Columns.Contains("Category_name")) dgvBookList.Columns["Category_name"].FillWeight = 120;
+                    if (dgvBookList.Columns.Contains("Description")) dgvBookList.Columns["Description"].FillWeight = 250;
+                }
+            }
+            finally
+            {
+                if (con.State != ConnectionState.Closed) con.Close();
             }
         }
         public formBookMaintenance()
         {
             InitializeComponent();
             Theme.Apply(this);
+            cmbCategory.DropDownStyle = ComboBoxStyle.DropDownList;
 
             // grid columns share the full width (the old numbers are now relative weights)
+            dgvBookList.MultiSelect = false;
             dgvBookList.AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill;
             // re-arrange the controls every time the page changes size
             this.Resize += (s, e) => LayoutFill();
@@ -118,6 +134,7 @@ namespace LMS
             txbSearch.SetBounds(pad, H - pad - txbSearch.Height, W - 2 * pad, txbSearch.Height);
             int gridTop = 335;
             dgvBookList.SetBounds(pad, gridTop, W - 2 * pad, Math.Max(80, txbSearch.Top - 8 - gridTop));
+            RoundButton.roundbutton(this);
         }
 
         private void btnBack_Click(object sender, EventArgs e)
@@ -136,7 +153,6 @@ namespace LMS
 
         private void formBookMaintenance_Load(object sender, EventArgs e)
         {
-            RoundButton.roundbutton(this);
             LayoutFill();
             ClearFields();
             loadBooks();
@@ -144,30 +160,39 @@ namespace LMS
 
         private void dgvBookList_CellClick(object sender, DataGridViewCellEventArgs e)
         {
-            txtISBN.Text = dgvBookList.CurrentRow.Cells["ISBN"].Value.ToString();
-            txbBookTitle.Text = dgvBookList.CurrentRow.Cells["Title"].Value.ToString();
-            txbAuthor.Text = dgvBookList.CurrentRow.Cells["Author"].Value.ToString();
-            cmbCategory.Text = dgvBookList.CurrentRow.Cells["Category_name"].Value.ToString();
-            tbxDesc.Text = dgvBookList.CurrentRow.Cells["Description"].Value.ToString();
+            if (e.RowIndex < 0 || dgvBookList.CurrentRow == null) return;
 
-            if (dgvBookList.CurrentRow.Cells["Book_ID"].Value != null)
+            txtISBN.Text = Convert.ToString(dgvBookList.CurrentRow.Cells["ISBN"].Value);
+            txbBookTitle.Text = Convert.ToString(dgvBookList.CurrentRow.Cells["Title"].Value);
+            txbAuthor.Text = Convert.ToString(dgvBookList.CurrentRow.Cells["Author"].Value);
+            cmbCategory.SelectedIndex = cmbCategory.FindStringExact(Convert.ToString(dgvBookList.CurrentRow.Cells["Category_name"].Value));
+            tbxDesc.Text = Convert.ToString(dgvBookList.CurrentRow.Cells["Description"].Value);
+
+            if (dgvBookList.CurrentRow.Cells["Book_ID"].Value != null && dgvBookList.CurrentRow.Cells["Book_ID"].Value != DBNull.Value)
             {
                 int selectedBookId = Convert.ToInt32(dgvBookList.CurrentRow.Cells["Book_ID"].Value);
 
-                cmd.Connection = con;
-                con.Open();
-                string countQuery = "SELECT COUNT(*) FROM TBL_Book_Copies WHERE Book_ID = @BookID";
-                cmd.CommandText = countQuery;
-                cmd.Parameters.Clear();
-                cmd.Parameters.AddWithValue("@BookID", selectedBookId);
-
-                int totalCopiesCount = Convert.ToInt32(cmd.ExecuteScalar());
-                numQuantity.Value = totalCopiesCount;
-                con.Close();
+                try
+                {
+                    con.Open();
+                    using (SqlCommand countCmd = new SqlCommand("SELECT COUNT(*) FROM TBL_Book_Copies WHERE Book_ID = @BookID", con))
+                    {
+                        countCmd.Parameters.AddWithValue("@BookID", selectedBookId);
+                        int totalCopiesCount = Convert.ToInt32(countCmd.ExecuteScalar());
+                        if (totalCopiesCount > (int)numQuantity.Maximum)
+                        {
+                            numQuantity.Maximum = totalCopiesCount;
+                        }
+                        numQuantity.Value = Math.Max((int)numQuantity.Minimum, totalCopiesCount);
+                    }
+                }
+                finally
+                {
+                    if (con.State != ConnectionState.Closed) con.Close();
+                }
             }
 
-
-                btnAddBook.Enabled = false;
+            btnAddBook.Enabled = false;
             btnEdit.Enabled = true;
             btnRemove.Enabled = true;
             btnBack.Enabled = true;
@@ -175,25 +200,51 @@ namespace LMS
 
         private void btnRemove_Click(object sender, EventArgs e)
         {
+            if (dgvBookList.CurrentRow == null) return;
+
             DialogResult result = MessageBox.Show("Are you sure you want to remove this book?", "Confirm Removal", MessageBoxButtons.YesNo, MessageBoxIcon.Warning);
-            if (result == DialogResult.Yes)
+            if (result != DialogResult.Yes) return;
+
+            int bookId = Convert.ToInt32(dgvBookList.CurrentRow.Cells["Book_ID"].Value);
+            bool removed = false;
+
+            try
             {
                 con.Open();
-                string copyQuery = "DELETE FROM TBL_Book_Copies WHERE Book_ID = @BookID";
-                using (SqlCommand cmd = new SqlCommand(copyQuery, con))
+                using (SqlTransaction tran = con.BeginTransaction())
                 {
-                    cmd.Parameters.AddWithValue("@BookID", dgvBookList.CurrentRow.Cells["Book_ID"].Value);
-                    cmd.ExecuteNonQuery();
-                }
+                    using (SqlCommand copyCmd = new SqlCommand("DELETE FROM TBL_Book_Copies WHERE Book_ID = @BookID", con, tran))
+                    {
+                        copyCmd.Parameters.AddWithValue("@BookID", bookId);
+                        copyCmd.ExecuteNonQuery();
+                    }
 
-                string query = "DELETE FROM TBL_Books WHERE Book_ID = @BookID";
-                using (SqlCommand cmd = new SqlCommand(query, con))
-                {
-                    cmd.Parameters.AddWithValue("@BookID", dgvBookList.CurrentRow.Cells["Book_ID"].Value);
-                    cmd.ExecuteNonQuery();
+                    using (SqlCommand bookCmd = new SqlCommand("DELETE FROM TBL_Books WHERE Book_ID = @BookID", con, tran))
+                    {
+                        bookCmd.Parameters.AddWithValue("@BookID", bookId);
+                        bookCmd.ExecuteNonQuery();
+                    }
+
+                    tran.Commit();
                 }
-                con.Close();
-                loadBooks();
+                removed = true;
+            }
+            catch (SqlException)
+            {
+                MessageBox.Show("This book cannot be removed because one or more of its copies are referenced by borrowing records.", "Cannot Remove Book", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show("Could not remove the book:\n" + ex.Message, "Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            }
+            finally
+            {
+                if (con.State != ConnectionState.Closed) con.Close();
+            }
+
+            if (removed)
+            {
+                loadBooks(txbSearch.Text);
                 ClearFields();
             }
         }
@@ -202,11 +253,13 @@ namespace LMS
         {
             if (btnEdit.Text == "Edit")
             {
+                if (dgvBookList.CurrentRow == null) return;
                 btnEdit.Text = "Update";
                 txtISBN.Enabled = true;
                 btnBack.Enabled = true;
                 btnAddBook.Enabled = false;
                 btnRemove.Enabled = false;
+                dgvBookList.Enabled = false;
                 txbBookTitle.Enabled = true;
                 txbAuthor.Enabled = true;
                 cmbCategory.Enabled = true;
@@ -219,194 +272,235 @@ namespace LMS
             }
             else
             {
-                if (string.IsNullOrEmpty(txtISBN.Text) || string.IsNullOrEmpty(tbxDesc.Text) || string.IsNullOrEmpty(txbAuthor.Text) || string.IsNullOrEmpty(txbBookTitle.Text))
+                if (dgvBookList.CurrentRow == null) return;
+
+                if (string.IsNullOrWhiteSpace(txtISBN.Text) || string.IsNullOrWhiteSpace(tbxDesc.Text) || string.IsNullOrWhiteSpace(txbAuthor.Text) || string.IsNullOrWhiteSpace(txbBookTitle.Text) || cmbCategory.SelectedIndex == -1 || string.IsNullOrWhiteSpace(cmbCategory.Text))
                 {
                     MessageBox.Show("Please fill in all fields.", "Incomplete Information", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                     return;
                 }
 
-                con.Open();
                 int targetBookId = Convert.ToInt32(dgvBookList.CurrentRow.Cells["Book_ID"].Value);
+                bool updated = false;
 
-                string catQuery = "SELECT Category_ID FROM TBL_Category WHERE Category_Name = @Category";
-                cmd = new SqlCommand(catQuery, con);
-                cmd.Parameters.AddWithValue("@Category", cmbCategory.Text);
-                object catObj = cmd.ExecuteScalar();
-                int categoryId = Convert.ToInt32(cmd.ExecuteScalar());
-
-                string updateBookQuery = @"UPDATE TBL_Books SET ISBN = @ISBN,Title = @Title, Author = @Author, Category_ID = @CategoryID, Description = @Description WHERE Book_ID = @BookID";
-
-                    cmd = new SqlCommand(updateBookQuery, con);
-                    cmd.Parameters.AddWithValue("@ISBN", txtISBN.Text);
-                    cmd.Parameters.AddWithValue("@Title", txbBookTitle.Text);
-                    cmd.Parameters.AddWithValue("@Author", txbAuthor.Text);
-                    cmd.Parameters.AddWithValue("@CategoryID", categoryId);
-                    cmd.Parameters.AddWithValue("@Description", tbxDesc.Text);
-                    cmd.Parameters.AddWithValue("@BookID", dgvBookList.CurrentRow.Cells["Book_ID"].Value);
-                    cmd.ExecuteNonQuery();
-
-                int desiredQuantity = (int)numQuantity.Value;
-
-                string currentCountQuery = "SELECT COUNT(*) FROM TBL_Book_Copies WHERE Book_ID = @BookID";
-                cmd = new SqlCommand(currentCountQuery, con);
-                cmd.Parameters.AddWithValue("@BookID", targetBookId);
-                int currentCopiesCount = Convert.ToInt32(cmd.ExecuteScalar());
-
-                if (desiredQuantity > currentCopiesCount)
+                try
                 {
-                    int copiesToAdd = desiredQuantity - currentCopiesCount;
-                    string insertCopyQuery = "INSERT INTO TBL_Book_Copies (Book_ID, Status) VALUES (@BookID, 'Available')";
-
-                    for (int i = 0; i < copiesToAdd; i++)
+                    con.Open();
+                    using (SqlTransaction tran = con.BeginTransaction())
                     {
-                        cmd = new SqlCommand(insertCopyQuery, con);
-                        cmd.Parameters.AddWithValue("@BookID", targetBookId);
-                        cmd.ExecuteNonQuery();
+                        object catObj;
+                        using (SqlCommand catCmd = new SqlCommand("SELECT Category_ID FROM TBL_Category WHERE Category_Name = @Category", con, tran))
+                        {
+                            catCmd.Parameters.AddWithValue("@Category", cmbCategory.Text);
+                            catObj = catCmd.ExecuteScalar();
+                        }
+
+                        if (catObj == null || catObj == DBNull.Value)
+                        {
+                            tran.Rollback();
+                            MessageBox.Show("Please select a valid category.", "Invalid Category", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                            return;
+                        }
+                        int categoryId = Convert.ToInt32(catObj);
+
+                        string updateBookQuery = @"UPDATE TBL_Books SET ISBN = @ISBN, Title = @Title, Author = @Author, Category_ID = @CategoryID, Description = @Description WHERE Book_ID = @BookID";
+                        using (SqlCommand updateCmd = new SqlCommand(updateBookQuery, con, tran))
+                        {
+                            updateCmd.Parameters.AddWithValue("@ISBN", txtISBN.Text.Trim());
+                            updateCmd.Parameters.AddWithValue("@Title", txbBookTitle.Text.Trim());
+                            updateCmd.Parameters.AddWithValue("@Author", txbAuthor.Text.Trim());
+                            updateCmd.Parameters.AddWithValue("@CategoryID", categoryId);
+                            updateCmd.Parameters.AddWithValue("@Description", tbxDesc.Text.Trim());
+                            updateCmd.Parameters.AddWithValue("@BookID", targetBookId);
+                            updateCmd.ExecuteNonQuery();
+                        }
+
+                        int desiredQuantity = (int)numQuantity.Value;
+                        int currentCopiesCount;
+                        using (SqlCommand countCmd = new SqlCommand("SELECT COUNT(*) FROM TBL_Book_Copies WHERE Book_ID = @BookID", con, tran))
+                        {
+                            countCmd.Parameters.AddWithValue("@BookID", targetBookId);
+                            currentCopiesCount = Convert.ToInt32(countCmd.ExecuteScalar());
+                        }
+
+                        if (desiredQuantity > currentCopiesCount)
+                        {
+                            int copiesToAdd = desiredQuantity - currentCopiesCount;
+                            string insertCopyQuery = "INSERT INTO TBL_Book_Copies (Book_ID, Status) VALUES (@BookID, 'Available')";
+
+                            for (int i = 0; i < copiesToAdd; i++)
+                            {
+                                using (SqlCommand insertCopyCmd = new SqlCommand(insertCopyQuery, con, tran))
+                                {
+                                    insertCopyCmd.Parameters.AddWithValue("@BookID", targetBookId);
+                                    insertCopyCmd.ExecuteNonQuery();
+                                }
+                            }
+                        }
+                        else if (desiredQuantity < currentCopiesCount)
+                        {
+                            int copiesToRemove = currentCopiesCount - desiredQuantity;
+                            int availableCount;
+                            using (SqlCommand availCmd = new SqlCommand("SELECT COUNT(*) FROM TBL_Book_Copies WHERE Book_ID = @BookID AND Status = 'Available'", con, tran))
+                            {
+                                availCmd.Parameters.AddWithValue("@BookID", targetBookId);
+                                availableCount = Convert.ToInt32(availCmd.ExecuteScalar());
+                            }
+
+                            if (availableCount < copiesToRemove)
+                            {
+                                tran.Rollback();
+                                MessageBox.Show("Cannot decrease the quantity to " + desiredQuantity + " because some copies are currently out on loan ('Borrowed') or marked lost.\n\n" +
+                                                "Please wait until books are returned before reducing inventory size.",
+                                                "Sync Warning", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                                return;
+                            }
+
+                            string deleteCopyQuery = @"DELETE FROM TBL_Book_Copies 
+                                               WHERE Copy_ID IN (
+                                                   SELECT TOP (@Count) Copy_ID 
+                                                   FROM TBL_Book_Copies 
+                                                   WHERE Book_ID = @BookID AND Status = 'Available'
+                                               )";
+                            using (SqlCommand delCmd = new SqlCommand(deleteCopyQuery, con, tran))
+                            {
+                                delCmd.Parameters.AddWithValue("@Count", copiesToRemove);
+                                delCmd.Parameters.AddWithValue("@BookID", targetBookId);
+                                delCmd.ExecuteNonQuery();
+                            }
+                        }
+
+                        tran.Commit();
+                        updated = true;
                     }
                 }
-                else if (desiredQuantity < currentCopiesCount)
+                catch (Exception ex)
                 {
-                    int copiesToRemove = currentCopiesCount - desiredQuantity;
-                    string checkAvailableQuery = "SELECT COUNT(*) FROM TBL_Book_Copies WHERE Book_ID = @BookID AND Status = 'Available'";
-                    cmd = new SqlCommand(checkAvailableQuery, con);
-                    cmd.Parameters.AddWithValue("@BookID", targetBookId);
-                    int availableCount = Convert.ToInt32(cmd.ExecuteScalar());
-
-                    if (availableCount < copiesToRemove)
-                    {
-                        MessageBox.Show("Cannot decrease the quantity to " + desiredQuantity + " because some copies are currently out on loan ('Borrowed').\n\n" +
-                                        "Please wait until books are returned before reducing inventory size.",
-                                        "Sync Warning", MessageBoxButtons.OK, MessageBoxIcon.Warning);
-                        return;
-                    }
-
-                    string deleteCopyQuery = @"DELETE FROM TBL_Book_Copies 
-                                       WHERE Copy_ID IN (
-                                           SELECT TOP (@Count) Copy_ID 
-                                           FROM TBL_Book_Copies 
-                                           WHERE Book_ID = @BookID AND Status = 'Available'
-                                       )";
-
-                    cmd = new SqlCommand(deleteCopyQuery, con);
-                    cmd.Parameters.AddWithValue("@Count", copiesToRemove);
-                    cmd.Parameters.AddWithValue("@BookID", targetBookId);
-                    cmd.ExecuteNonQuery();
+                    MessageBox.Show("Could not update book details:\n" + ex.Message, "Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                }
+                finally
+                {
+                    if (con.State != ConnectionState.Closed) con.Close();
                 }
 
-                con.Close();
-                MessageBox.Show("Book details successfully updated!", "Success");
-
-                loadBooks();
-                ClearFields();
-                btnEdit.Text = "Edit";
+                if (updated)
+                {
+                    MessageBox.Show("Book details successfully updated!", "Success");
+                    loadBooks(txbSearch.Text);
+                    ClearFields();
+                }
             }
         }
 
         private void btnAddBook_Click(object sender, EventArgs e)
         {
+            if (btnAddBook.Text == "Add Book")
+            {
+                btnBack.Enabled = true;
+                txtISBN.Enabled = true;
+                btnAddBook.Text = "Save";
+                btnEdit.Enabled = false;
+                btnRemove.Enabled = false;
+                txbBookTitle.Enabled = true;
+                txbAuthor.Enabled = true;
+                cmbCategory.Enabled = true;
+                tbxDesc.Enabled = true;
+                dgvBookList.Enabled = false;
+                numQuantity.Enabled = true;
+                tbxDesc.BackColor = Color.White;
+                txbBookTitle.BackColor = Color.White;
+                txbAuthor.BackColor = Color.White;
+                txtISBN.BackColor = Color.White;
+                txbBookTitle.Focus();
+                return;
+            }
+
+            if (string.IsNullOrWhiteSpace(txtISBN.Text) || string.IsNullOrWhiteSpace(tbxDesc.Text) || string.IsNullOrWhiteSpace(txbAuthor.Text) || string.IsNullOrWhiteSpace(txbBookTitle.Text) || cmbCategory.SelectedIndex == -1 || string.IsNullOrWhiteSpace(cmbCategory.Text))
+            {
+                MessageBox.Show("Please fill in all fields.", "Incomplete Information", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
+            }
+
+            bool added = false;
+
             try
             {
-                if (btnAddBook.Text == "Add Book")
+                con.Open();
+                using (SqlTransaction tran = con.BeginTransaction())
                 {
-                    btnBack.Enabled = true;
-                    txtISBN.Enabled = true;
-                    btnAddBook.Text = "Save";
-                    btnEdit.Enabled = false;
-                    btnRemove.Enabled = false;
-                    txbBookTitle.Enabled = true;
-                    txbAuthor.Enabled = true;
-                    cmbCategory.Enabled = true;
-                    tbxDesc.Enabled = true;
-                    dgvBookList.Enabled = false;
-                    numQuantity.Enabled = true;
-                    tbxDesc.BackColor = Color.White;
-                    txbBookTitle.BackColor = Color.White;
-                    txbAuthor.BackColor = Color.White;
-                    txtISBN.BackColor = Color.White;
-                    txbBookTitle.Focus();
-                }
-                else
-                {
-                    if (string.IsNullOrEmpty(txtISBN.Text) || string.IsNullOrEmpty(tbxDesc.Text) || string.IsNullOrEmpty(txbAuthor.Text) || string.IsNullOrEmpty(txbBookTitle.Text))
+                    object catObj;
+                    using (SqlCommand catCmd = new SqlCommand("SELECT Category_ID FROM TBL_Category WHERE Category_Name = @Category", con, tran))
                     {
-                        MessageBox.Show("Please fill in all fields.", "Incomplete Information", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                        catCmd.Parameters.AddWithValue("@Category", cmbCategory.Text);
+                        catObj = catCmd.ExecuteScalar();
+                    }
+
+                    if (catObj == null || catObj == DBNull.Value)
+                    {
+                        tran.Rollback();
+                        MessageBox.Show("Please select a valid category.", "Invalid Category", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                         return;
                     }
+                    int categoryId = Convert.ToInt32(catObj);
 
-                    con.Open();
-                    string catQuery = "SELECT Category_ID FROM TBL_Category WHERE Category_Name = @Category";
-                    cmd = new SqlCommand(catQuery, con);
-                    cmd.Parameters.AddWithValue("@Category", cmbCategory.Text);
-                    int categoryId = Convert.ToInt32(cmd.ExecuteScalar());
-
-                    cmd.CommandText = "INSERT INTO TBL_Books (ISBN,Title, Author, Category_ID, Description) VALUES (@ISBN,@Title, @Author, @CategoryID, @Description) SELECT SCOPE_IDENTITY()";
-                    cmd.Parameters.AddWithValue("@ISBN", txtISBN.Text);
-                    cmd.Parameters.AddWithValue("@Title", txbBookTitle.Text);
-                    cmd.Parameters.AddWithValue("@Author", txbAuthor.Text);
-                    cmd.Parameters.AddWithValue("@CategoryID", categoryId);
-                    cmd.Parameters.AddWithValue("@Description", tbxDesc.Text);
-
-                    int bookId = Convert.ToInt32(cmd.ExecuteScalar());
+                    int bookId;
+                    using (SqlCommand insertCmd = new SqlCommand("INSERT INTO TBL_Books (ISBN, Title, Author, Category_ID, Description) VALUES (@ISBN, @Title, @Author, @CategoryID, @Description); SELECT SCOPE_IDENTITY();", con, tran))
+                    {
+                        insertCmd.Parameters.AddWithValue("@ISBN", txtISBN.Text.Trim());
+                        insertCmd.Parameters.AddWithValue("@Title", txbBookTitle.Text.Trim());
+                        insertCmd.Parameters.AddWithValue("@Author", txbAuthor.Text.Trim());
+                        insertCmd.Parameters.AddWithValue("@CategoryID", categoryId);
+                        insertCmd.Parameters.AddWithValue("@Description", tbxDesc.Text.Trim());
+                        bookId = Convert.ToInt32(insertCmd.ExecuteScalar());
+                    }
 
                     int quantityToAdd = (int)numQuantity.Value;
-
                     string copyQuery = "INSERT INTO TBL_Book_Copies (Book_ID, Status) VALUES (@BookID, 'Available')";
 
-                    for (int i = 0; i <= quantityToAdd; i++)
+                    for (int i = 0; i < quantityToAdd; i++)
                     {
-                        cmd = new SqlCommand(copyQuery, con);
-                        cmd.Parameters.AddWithValue("@BookID", bookId);
-                        cmd.ExecuteNonQuery();  
+                        using (SqlCommand copyCmd = new SqlCommand(copyQuery, con, tran))
+                        {
+                            copyCmd.Parameters.AddWithValue("@BookID", bookId);
+                            copyCmd.ExecuteNonQuery();
+                        }
                     }
-                    con.Close();
-                    MessageBox.Show("Book added successfully!", "Success");
-                    ClearFields();
-                    loadBooks();
+
+                    tran.Commit();
+                    added = true;
                 }
             }
-            catch (Exception ex) {
-                MessageBox.Show("Input Missing: " + ex, "Error");
+            catch (Exception ex)
+            {
+                MessageBox.Show("Could not add the book:\n" + ex.Message, "Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            }
+            finally
+            {
+                if (con.State != ConnectionState.Closed) con.Close();
+            }
+
+            if (added)
+            {
+                MessageBox.Show("Book added successfully!", "Success");
+                ClearFields();
+                loadBooks(txbSearch.Text);
             }
         }
 
         private void txbSearch_TextChanged(object sender, EventArgs e)
         {
-            if (txbSearch.Text == "Search")
-            {
-                loadBooks();
-            }
-            else
-            {
-                cmbCategory.SelectedIndex = 0;
-
-                con.Open();
-                String query = "SELECT b.Book_ID, b.Title, b.Author, c.Category_Name, b.Description FROM TBL_Books b INNER JOIN TBL_Category c ON b.Category_ID = c.Category_ID WHERE b.Title LIKE @keyword OR b.Author LIKE @keyword";
-
-                using (SqlCommand cmd = new SqlCommand(query, con))
-                {
-                    cmd.Parameters.AddWithValue("@keyword", "%" + txbSearch.Text + "%");
-                    SqlDataAdapter da = new SqlDataAdapter(cmd);
-                    DataTable dt = new DataTable();
-                    da.Fill(dt);
-                    dgvBookList.DataSource = dt;
-                    dgvBookList.Columns["Book_ID"].Visible = false;
-                    dgvBookList.Columns["Title"].FillWeight = 220;
-                    dgvBookList.Columns["Author"].FillWeight = 180;
-                    dgvBookList.Columns["Category_Name"].FillWeight = 120;
-                    dgvBookList.Columns["Description"].FillWeight = 250;
-                    dgvBookList.Columns["ISBN"].Visible = false;
-
-                    con.Close();
-                }
-            }
+            if (_suppressSearch) return;
+            loadBooks(txbSearch.Text);
         }
 
         private void txbSearch_Enter(object sender, EventArgs e)
         {
             if (txbSearch.Text == "Search")
             {
+                _suppressSearch = true;
                 txbSearch.Text = "";
                 txbSearch.ForeColor = Color.Black;
+                _suppressSearch = false;
             }
         }
 
@@ -414,8 +508,10 @@ namespace LMS
         {
             if (string.IsNullOrWhiteSpace(txbSearch.Text))
             {
+                _suppressSearch = true;
                 txbSearch.Text = "Search";
                 txbSearch.ForeColor = Color.Gray;
+                _suppressSearch = false;
             }
         }
 

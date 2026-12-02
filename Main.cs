@@ -26,11 +26,21 @@ namespace LMS
 
         SqlConnection con;
         SqlCommand cmd;
+        private bool _suppressFilter = false;
 
         public void getbooks()
         {
-            con.Open();
-            cmd.CommandText = @"SELECT 
+            LoadBooks();
+        }
+
+        private void LoadBooks()
+        {
+            string search = txbSearchBook.Text;
+            bool hasSearch = !string.IsNullOrWhiteSpace(search) && search != "Book & Author Search";
+            string selectedCategory = cmbCategory.SelectedItem != null ? cmbCategory.SelectedItem.ToString() : null;
+            bool hasCategory = !string.IsNullOrWhiteSpace(selectedCategory) && selectedCategory != "- Any -";
+
+            StringBuilder sql = new StringBuilder(@"SELECT 
                             b.ISBN,
                             b.Book_ID,
                             b.Title, 
@@ -39,21 +49,44 @@ namespace LMS
                             b.Description,
                             CASE 
                                 WHEN COUNT(CASE WHEN cp.Status = 'Available' THEN 1 END) > 0 THEN 'Available'
+                                WHEN COUNT(cp.Copy_ID) > 0
+                                     AND COUNT(CASE WHEN cp.Status = 'Lost' THEN 1 END) = COUNT(cp.Copy_ID) THEN 'Lost'
+                                WHEN COUNT(cp.Copy_ID) = 0 THEN 'No Copies'
                                 ELSE 'Borrowed'
                             END AS [Status]
                          FROM TBL_Books b
                          INNER JOIN TBL_Category c ON b.Category_ID = c.Category_ID
-                         LEFT JOIN TBL_Book_Copies cp ON b.Book_ID = cp.Book_ID
-                         GROUP BY b.Book_ID, b.Title, b.Author, c.Category_Name, b.Description, b.ISBN
-                         ORDER BY LTRIM(b.Title) ASC, [Status] DESC";
-            SqlDataAdapter da = new SqlDataAdapter(cmd);
-            DataTable dt = new DataTable();
-            da.Fill(dt);
-            dgvBookList.DataSource = dt;
-            dgvBookList.Columns["ISBN"].Visible = false;
-            dgvBookList.Columns["Book_ID"].Visible = false;
-            dgvBookList.Columns["Description"].Visible = false;
-            con.Close();
+                         LEFT JOIN TBL_Book_Copies cp ON b.Book_ID = cp.Book_ID");
+
+            List<string> where = new List<string>();
+            if (hasSearch) where.Add("(b.Title LIKE @keyword OR b.Author LIKE @keyword)");
+            if (hasCategory) where.Add("c.Category_Name = @CategoryName");
+            if (where.Count > 0) sql.Append(" WHERE ").Append(string.Join(" AND ", where));
+
+            sql.Append(" GROUP BY b.Book_ID, b.Title, b.Author, c.Category_Name, b.Description, b.ISBN");
+            sql.Append(" ORDER BY LTRIM(b.Title) ASC, [Status] DESC");
+
+            try
+            {
+                con.Open();
+                using (SqlCommand queryCmd = new SqlCommand(sql.ToString(), con))
+                {
+                    if (hasSearch) queryCmd.Parameters.AddWithValue("@keyword", "%" + search + "%");
+                    if (hasCategory) queryCmd.Parameters.AddWithValue("@CategoryName", selectedCategory);
+
+                    SqlDataAdapter da = new SqlDataAdapter(queryCmd);
+                    DataTable dt = new DataTable();
+                    da.Fill(dt);
+                    dgvBookList.DataSource = dt;
+                    if (dgvBookList.Columns.Contains("ISBN")) dgvBookList.Columns["ISBN"].Visible = false;
+                    if (dgvBookList.Columns.Contains("Book_ID")) dgvBookList.Columns["Book_ID"].Visible = false;
+                    if (dgvBookList.Columns.Contains("Description")) dgvBookList.Columns["Description"].Visible = false;
+                }
+            }
+            finally
+            {
+                if (con.State != ConnectionState.Closed) con.Close();
+            }
         }
 
         public formMainLibary()
@@ -68,15 +101,18 @@ namespace LMS
             CenterTitle();
 
             // Columns share the grid's full width (weights = relative widths)
+            dgvBookList.MultiSelect = false;
             dgvBookList.AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill;
             dgvBookList.DataBindingComplete += (s, ev) =>
             {
-               
-                dgvBookList.Columns["Title"].FillWeight = 40;
-                dgvBookList.Columns["Author"].FillWeight = 30;
-                dgvBookList.Columns["Category_Name"].FillWeight = 15;
-                dgvBookList.Columns["Category_Name"].HeaderText = "Category";
-                dgvBookList.Columns["Status"].FillWeight = 15;
+                if (dgvBookList.Columns.Contains("Title")) dgvBookList.Columns["Title"].FillWeight = 40;
+                if (dgvBookList.Columns.Contains("Author")) dgvBookList.Columns["Author"].FillWeight = 30;
+                if (dgvBookList.Columns.Contains("Category_Name"))
+                {
+                    dgvBookList.Columns["Category_Name"].FillWeight = 15;
+                    dgvBookList.Columns["Category_Name"].HeaderText = "Category";
+                }
+                if (dgvBookList.Columns.Contains("Status")) dgvBookList.Columns["Status"].FillWeight = 15;
             };
             con = new SqlConnection(connectionString);
             cmd = new SqlCommand();
@@ -90,7 +126,9 @@ namespace LMS
 
         private void formMainLibary_Load(object sender, EventArgs e)
         {
+            _suppressFilter = true;
             cmbCategory.SelectedIndex = 0;   // show "- Any -" instead of a blank box
+            _suppressFilter = false;
             getbooks();
             dgvBookList.Focus();
         }
@@ -109,29 +147,8 @@ namespace LMS
 
         private void txbSearch_TextChanged(object sender, EventArgs e)
         {
-           if (txbSearchBook.Text == "Book & Author Search")
-            {
-                getbooks();
-            }
-            else
-            {
-                cmbCategory.SelectedIndex = 0;
-
-                con.Open();
-                String query = "SELECT b.ISBN, b.Title, b.Author, c.Category_Name, b.Description, CASE WHEN COUNT(CASE WHEN cp.Status = 'Available' THEN 1 END) > 0 THEN 'Available' ELSE 'Borrowed' END AS [Status] FROM TBL_Books b INNER JOIN TBL_Category c ON b.Category_ID = c.Category_ID LEFT JOIN TBL_Book_Copies cp ON b.Book_ID = cp.Book_ID WHERE b.Title LIKE @keyword OR b.Author LIKE @keyword GROUP BY b.Book_ID, b.Title, b.Author, c.Category_Name, b.Description, b.ISBN";
-
-                using (SqlCommand cmd = new SqlCommand(query, con))
-                {
-                    cmd.Parameters.AddWithValue("@keyword", "%" + txbSearchBook.Text + "%");
-                    SqlDataAdapter da = new SqlDataAdapter(cmd);
-                    DataTable dt = new DataTable();
-                    da.Fill(dt);
-                    dgvBookList.DataSource = dt;
-                    dgvBookList.Columns["Description"].Visible = false;
-
-                    con.Close();
-                }
-            }
+            if (_suppressFilter) return;
+            LoadBooks();
         }
 
         private void btnDetails_Click(object sender, EventArgs e)
@@ -140,16 +157,15 @@ namespace LMS
             {
                 DataGridViewRow selectedRow = dgvBookList.CurrentRow;
 
-                string ISBN = selectedRow.Cells["ISBN"].Value.ToString();
-                string title = selectedRow.Cells["Title"].Value.ToString();
-                string author = selectedRow.Cells["Author"].Value.ToString();
-                string category = selectedRow.Cells["Category_Name"].Value.ToString();
-                string description = selectedRow.Cells["Description"].Value.ToString();
-                string status = selectedRow.Cells["Status"].Value.ToString();
+                int bookId = Convert.ToInt32(selectedRow.Cells["Book_ID"].Value);
+                string ISBN = Convert.ToString(selectedRow.Cells["ISBN"].Value);
+                string title = Convert.ToString(selectedRow.Cells["Title"].Value);
+                string author = Convert.ToString(selectedRow.Cells["Author"].Value);
+                string category = Convert.ToString(selectedRow.Cells["Category_Name"].Value);
+                string description = Convert.ToString(selectedRow.Cells["Description"].Value);
+                string status = Convert.ToString(selectedRow.Cells["Status"].Value);
 
-
-
-                Details detailWindow = new Details(ISBN, title, author, category, description, status);
+                Details detailWindow = new Details(bookId, ISBN, title, author, category, description, status);
                 detailWindow.ShowDialog();
             }
             else
@@ -177,39 +193,18 @@ namespace LMS
 
         private void cmbCategory_SelectedIndexChanged(object sender, EventArgs e)
         {
-            if (cmbCategory.SelectedItem == null) return;
-            string selectedCategory = cmbCategory.SelectedItem.ToString();
-            if (selectedCategory == "- Any -" || string.IsNullOrWhiteSpace(selectedCategory))
-            { 
-            getbooks();
-            }
-            else
-            {
-                con.Open();
-                String query = "SELECT b.ISBN, b.Title, b.Author, c.Category_Name, b.Description, CASE WHEN COUNT(CASE WHEN cp.Status = 'Available' THEN 1 END) > 0 THEN 'Available' ELSE 'Borrowed' END AS [Status] FROM TBL_Books b INNER JOIN TBL_Category c ON b.Category_ID = c.Category_ID LEFT JOIN TBL_Book_Copies cp ON b.Book_ID = cp.Book_ID WHERE c.Category_Name = @CategoryName GROUP BY b.Book_ID, b.Title, b.Author, c.Category_Name, b.Description, b.ISBN ORDER BY b.Title ASC";
-
-                using (SqlCommand cmd = new SqlCommand(query, con))
-                {
-                    cmd.Parameters.AddWithValue("@CategoryName", cmbCategory.Text);
-                    SqlDataAdapter da = new SqlDataAdapter(cmd);
-                    DataTable dt = new DataTable();
-                    da.Fill(dt);
-                    dgvBookList.DataSource = dt;
-                    dgvBookList.Columns["Description"].Visible = false;
-
-                    con.Close();
-                }
-                }
-
-                
+            if (_suppressFilter || cmbCategory.SelectedItem == null) return;
+            LoadBooks();
         }
 
         private void txbSearchBook_Enter(object sender, EventArgs e)
         {
             if (txbSearchBook.Text == "Book & Author Search")
             {
+                _suppressFilter = true;
                 txbSearchBook.Text = "";
                 txbSearchBook.ForeColor = Color.Black;
+                _suppressFilter = false;
             }
         }
 
@@ -217,18 +212,21 @@ namespace LMS
         {
             if (string.IsNullOrWhiteSpace(txbSearchBook.Text))
             {
+                _suppressFilter = true;
                 txbSearchBook.Text = "Book & Author Search";
                 txbSearchBook.ForeColor = Color.Gray;
+                _suppressFilter = false;
             }
         }
 
         private void btnBorrow_Click(object sender, EventArgs e)
         {
-            if(dgvBookList.SelectedRows.Count > 0)
+            if (dgvBookList.CurrentRow != null && dgvBookList.SelectedRows.Count > 0)
             {
                 DataGridViewRow selectedRow = dgvBookList.CurrentRow;
-                string bookTitle = selectedRow.Cells["Title"].Value.ToString();
-                Form1 form1 = new Form1(bookTitle);
+                int bookId = Convert.ToInt32(selectedRow.Cells["Book_ID"].Value);
+                string bookTitle = Convert.ToString(selectedRow.Cells["Title"].Value);
+                Form1 form1 = new Form1(bookId, bookTitle);
                 form1.ShowDialog();
                 getbooks();
             }
