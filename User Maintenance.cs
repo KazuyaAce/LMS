@@ -97,7 +97,7 @@ namespace LMS
             const int pad = 24, gap = 16, labelRight = 106, fieldLeft = 122;
 
             int fieldW = Math.Max(200, W - fieldLeft - pad);
-            foreach (TextBox tb in new TextBox[] { txtFirstName, txtLastName, txtContactNumber, txtStudentID })
+            foreach (TextBox tb in new TextBox[] { txtFirstName, txtLastName, txtContactNumber })
                 tb.Width = fieldW;
 
             foreach (Label l in new Label[] { lblFirstName, lblLastName, lblContactNumber, lblStudentID })
