@@ -18,7 +18,7 @@ namespace LMS
             get { return txtDetails.Text.Trim(); }
         }
 
-        public ReturnDetailsForm(string bookTitle)
+        public ReturnDetailsForm(string bookTitle, string borrowerName = null)
         {
             Text = "Lost Book Returned";
             FormBorderStyle = FormBorderStyle.FixedDialog;
@@ -45,7 +45,8 @@ namespace LMS
             lbl.AutoSize = true;
             lbl.MaximumSize = new Size(440, 0);
             lbl.Margin = new Padding(0, 0, 0, 10);
-            lbl.Text = "\"" + bookTitle + "\" was marked as lost.\r\nHow was it returned? (for example: found it, replaced it, paid for it)";
+            string borrowerNote = string.IsNullOrWhiteSpace(borrowerName) ? "" : " (borrowed by " + borrowerName + ")";
+            lbl.Text = "\"" + bookTitle + "\"" + borrowerNote + " was marked as lost.\r\nHow was it returned? (for example: found it, replaced it, paid for it)";
 
             txtDetails = new TextBox();
             txtDetails.Multiline = true;

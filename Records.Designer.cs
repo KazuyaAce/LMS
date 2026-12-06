@@ -28,13 +28,15 @@
         /// </summary>
         private void InitializeComponent()
         {
-            System.Windows.Forms.DataGridViewCellStyle themeHeaderStyle_dgvRecords = new System.Windows.Forms.DataGridViewCellStyle();
-            System.Windows.Forms.DataGridViewCellStyle themeAltStyle_dgvRecords = new System.Windows.Forms.DataGridViewCellStyle();
             System.Windows.Forms.DataGridViewCellStyle dataGridViewCellStyle1 = new System.Windows.Forms.DataGridViewCellStyle();
+            System.Windows.Forms.DataGridViewCellStyle dataGridViewCellStyle2 = new System.Windows.Forms.DataGridViewCellStyle();
+            System.Windows.Forms.DataGridViewCellStyle dataGridViewCellStyle3 = new System.Windows.Forms.DataGridViewCellStyle();
             this.dgvRecords = new System.Windows.Forms.DataGridView();
             this.btnReturned = new System.Windows.Forms.Button();
             this.btnLostBook = new System.Windows.Forms.Button();
-            this.btnBack = new System.Windows.Forms.Button();
+            this.btnUserDetails = new System.Windows.Forms.Button();
+            this.DataSelect = new System.Windows.Forms.DataGridViewCheckBoxColumn();
+            this.cmbFilter = new System.Windows.Forms.ComboBox();
             ((System.ComponentModel.ISupportInitialize)(this.dgvRecords)).BeginInit();
             this.SuspendLayout();
             // 
@@ -42,49 +44,57 @@
             // 
             this.dgvRecords.AllowUserToAddRows = false;
             this.dgvRecords.AllowUserToDeleteRows = false;
-            this.dgvRecords.BackgroundColor = System.Drawing.Color.FromArgb(247, 243, 234);
-            this.dgvRecords.ColumnHeadersHeightSizeMode = System.Windows.Forms.DataGridViewColumnHeadersHeightSizeMode.AutoSize;
-            dataGridViewCellStyle1.Alignment = System.Windows.Forms.DataGridViewContentAlignment.MiddleLeft;
-            dataGridViewCellStyle1.BackColor = System.Drawing.Color.White;
-            dataGridViewCellStyle1.Font = new System.Drawing.Font("Segoe UI", 9.5F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
-            dataGridViewCellStyle1.ForeColor = System.Drawing.Color.FromArgb(43, 38, 32);
-            dataGridViewCellStyle1.SelectionBackColor = System.Drawing.Color.FromArgb(220, 230, 223);
-            dataGridViewCellStyle1.SelectionForeColor = System.Drawing.Color.FromArgb(43, 38, 32);
-            dataGridViewCellStyle1.WrapMode = System.Windows.Forms.DataGridViewTriState.False;
-            this.dgvRecords.DefaultCellStyle = dataGridViewCellStyle1;
-            this.dgvRecords.Location = new System.Drawing.Point(12, 12);
-            this.dgvRecords.Name = "dgvRecords";
-            this.dgvRecords.ReadOnly = true;
-            this.dgvRecords.SelectionMode = System.Windows.Forms.DataGridViewSelectionMode.FullRowSelect;
-            this.dgvRecords.Size = new System.Drawing.Size(848, 338);
-            this.dgvRecords.TabIndex = 0;
-            this.dgvRecords.CellClick += new System.Windows.Forms.DataGridViewCellEventHandler(this.dgvRecords_CellClick);
-            this.dgvRecords.CellContentClick += new System.Windows.Forms.DataGridViewCellEventHandler(this.dgvRecords_CellContentClick);
-            this.dgvRecords.GridColor = System.Drawing.Color.FromArgb(221, 211, 191);
+            dataGridViewCellStyle1.BackColor = System.Drawing.Color.FromArgb(((int)(((byte)(251)))), ((int)(((byte)(249)))), ((int)(((byte)(244)))));
+            dataGridViewCellStyle1.ForeColor = System.Drawing.Color.FromArgb(((int)(((byte)(43)))), ((int)(((byte)(38)))), ((int)(((byte)(32)))));
+            dataGridViewCellStyle1.SelectionBackColor = System.Drawing.Color.FromArgb(((int)(((byte)(220)))), ((int)(((byte)(230)))), ((int)(((byte)(223)))));
+            dataGridViewCellStyle1.SelectionForeColor = System.Drawing.Color.FromArgb(((int)(((byte)(43)))), ((int)(((byte)(38)))), ((int)(((byte)(32)))));
+            this.dgvRecords.AlternatingRowsDefaultCellStyle = dataGridViewCellStyle1;
+            this.dgvRecords.BackgroundColor = System.Drawing.Color.FromArgb(((int)(((byte)(247)))), ((int)(((byte)(243)))), ((int)(((byte)(234)))));
             this.dgvRecords.BorderStyle = System.Windows.Forms.BorderStyle.None;
             this.dgvRecords.CellBorderStyle = System.Windows.Forms.DataGridViewCellBorderStyle.SingleHorizontal;
             this.dgvRecords.ColumnHeadersBorderStyle = System.Windows.Forms.DataGridViewHeaderBorderStyle.None;
+            dataGridViewCellStyle2.BackColor = System.Drawing.Color.FromArgb(((int)(((byte)(239)))), ((int)(((byte)(233)))), ((int)(((byte)(221)))));
+            dataGridViewCellStyle2.Font = new System.Drawing.Font("Georgia", 9.5F, System.Drawing.FontStyle.Bold, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
+            dataGridViewCellStyle2.ForeColor = System.Drawing.Color.FromArgb(((int)(((byte)(47)))), ((int)(((byte)(79)))), ((int)(((byte)(67)))));
+            dataGridViewCellStyle2.Padding = new System.Windows.Forms.Padding(6, 4, 6, 4);
+            dataGridViewCellStyle2.SelectionBackColor = System.Drawing.Color.FromArgb(((int)(((byte)(239)))), ((int)(((byte)(233)))), ((int)(((byte)(221)))));
+            dataGridViewCellStyle2.SelectionForeColor = System.Drawing.Color.FromArgb(((int)(((byte)(47)))), ((int)(((byte)(79)))), ((int)(((byte)(67)))));
+            this.dgvRecords.ColumnHeadersDefaultCellStyle = dataGridViewCellStyle2;
+            this.dgvRecords.ColumnHeadersHeightSizeMode = System.Windows.Forms.DataGridViewColumnHeadersHeightSizeMode.AutoSize;
+            this.dgvRecords.Columns.AddRange(new System.Windows.Forms.DataGridViewColumn[] {
+            this.DataSelect});
+            dataGridViewCellStyle3.Alignment = System.Windows.Forms.DataGridViewContentAlignment.MiddleLeft;
+            dataGridViewCellStyle3.BackColor = System.Drawing.Color.White;
+            dataGridViewCellStyle3.Font = new System.Drawing.Font("Segoe UI", 9.5F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
+            dataGridViewCellStyle3.ForeColor = System.Drawing.Color.FromArgb(((int)(((byte)(43)))), ((int)(((byte)(38)))), ((int)(((byte)(32)))));
+            dataGridViewCellStyle3.SelectionBackColor = System.Drawing.Color.FromArgb(((int)(((byte)(220)))), ((int)(((byte)(230)))), ((int)(((byte)(223)))));
+            dataGridViewCellStyle3.SelectionForeColor = System.Drawing.Color.FromArgb(((int)(((byte)(43)))), ((int)(((byte)(38)))), ((int)(((byte)(32)))));
+            dataGridViewCellStyle3.WrapMode = System.Windows.Forms.DataGridViewTriState.False;
+            this.dgvRecords.DefaultCellStyle = dataGridViewCellStyle3;
             this.dgvRecords.EnableHeadersVisualStyles = false;
+            this.dgvRecords.GridColor = System.Drawing.Color.FromArgb(((int)(((byte)(221)))), ((int)(((byte)(211)))), ((int)(((byte)(191)))));
+            this.dgvRecords.Location = new System.Drawing.Point(12, 38);
+            this.dgvRecords.Name = "dgvRecords";
+            this.dgvRecords.ReadOnly = true;
             this.dgvRecords.RowHeadersVisible = false;
             this.dgvRecords.RowTemplate.Height = 28;
-            themeHeaderStyle_dgvRecords.BackColor = System.Drawing.Color.FromArgb(239, 233, 221);
-            themeHeaderStyle_dgvRecords.ForeColor = System.Drawing.Color.FromArgb(47, 79, 67);
-            themeHeaderStyle_dgvRecords.Font = new System.Drawing.Font("Georgia", 9.5F, System.Drawing.FontStyle.Bold, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
-            themeHeaderStyle_dgvRecords.SelectionBackColor = System.Drawing.Color.FromArgb(239, 233, 221);
-            themeHeaderStyle_dgvRecords.SelectionForeColor = System.Drawing.Color.FromArgb(47, 79, 67);
-            themeHeaderStyle_dgvRecords.Padding = new System.Windows.Forms.Padding(6, 4, 6, 4);
-            this.dgvRecords.ColumnHeadersDefaultCellStyle = themeHeaderStyle_dgvRecords;
-            themeAltStyle_dgvRecords.BackColor = System.Drawing.Color.FromArgb(251, 249, 244);
-            themeAltStyle_dgvRecords.ForeColor = System.Drawing.Color.FromArgb(43, 38, 32);
-            themeAltStyle_dgvRecords.SelectionBackColor = System.Drawing.Color.FromArgb(220, 230, 223);
-            themeAltStyle_dgvRecords.SelectionForeColor = System.Drawing.Color.FromArgb(43, 38, 32);
-            this.dgvRecords.AlternatingRowsDefaultCellStyle = themeAltStyle_dgvRecords;
+            this.dgvRecords.SelectionMode = System.Windows.Forms.DataGridViewSelectionMode.FullRowSelect;
+            this.dgvRecords.Size = new System.Drawing.Size(848, 312);
+            this.dgvRecords.TabIndex = 0;
+            this.dgvRecords.CellClick += new System.Windows.Forms.DataGridViewCellEventHandler(this.dgvRecords_CellClick);
+            this.dgvRecords.CellContentClick += new System.Windows.Forms.DataGridViewCellEventHandler(this.dgvRecords_CellContentClick);
             // 
             // btnReturned
             // 
-            this.btnReturned.BackColor = System.Drawing.Color.FromArgb(47, 79, 67);
+            this.btnReturned.BackColor = System.Drawing.Color.FromArgb(((int)(((byte)(47)))), ((int)(((byte)(79)))), ((int)(((byte)(67)))));
+            this.btnReturned.Cursor = System.Windows.Forms.Cursors.Hand;
             this.btnReturned.Enabled = false;
+            this.btnReturned.FlatAppearance.BorderColor = System.Drawing.Color.FromArgb(((int)(((byte)(47)))), ((int)(((byte)(79)))), ((int)(((byte)(67)))));
+            this.btnReturned.FlatAppearance.MouseDownBackColor = System.Drawing.Color.FromArgb(((int)(((byte)(36)))), ((int)(((byte)(62)))), ((int)(((byte)(52)))));
+            this.btnReturned.FlatAppearance.MouseOverBackColor = System.Drawing.Color.FromArgb(((int)(((byte)(59)))), ((int)(((byte)(99)))), ((int)(((byte)(84)))));
+            this.btnReturned.FlatStyle = System.Windows.Forms.FlatStyle.Flat;
             this.btnReturned.Font = new System.Drawing.Font("Segoe UI", 9F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
+            this.btnReturned.ForeColor = System.Drawing.Color.White;
             this.btnReturned.Location = new System.Drawing.Point(12, 356);
             this.btnReturned.Name = "btnReturned";
             this.btnReturned.Size = new System.Drawing.Size(135, 48);
@@ -92,19 +102,18 @@
             this.btnReturned.Text = "Returned";
             this.btnReturned.UseVisualStyleBackColor = false;
             this.btnReturned.Click += new System.EventHandler(this.btnReturned_Click);
-            this.btnReturned.ForeColor = System.Drawing.Color.White;
-            this.btnReturned.FlatStyle = System.Windows.Forms.FlatStyle.Flat;
-            this.btnReturned.Cursor = System.Windows.Forms.Cursors.Hand;
-            this.btnReturned.FlatAppearance.BorderColor = System.Drawing.Color.FromArgb(47, 79, 67);
-            this.btnReturned.FlatAppearance.BorderSize = 1;
-            this.btnReturned.FlatAppearance.MouseOverBackColor = System.Drawing.Color.FromArgb(59, 99, 84);
-            this.btnReturned.FlatAppearance.MouseDownBackColor = System.Drawing.Color.FromArgb(36, 62, 52);
             // 
             // btnLostBook
             // 
             this.btnLostBook.BackColor = System.Drawing.Color.White;
+            this.btnLostBook.Cursor = System.Windows.Forms.Cursors.Hand;
             this.btnLostBook.Enabled = false;
+            this.btnLostBook.FlatAppearance.BorderColor = System.Drawing.Color.FromArgb(((int)(((byte)(140)))), ((int)(((byte)(59)))), ((int)(((byte)(59)))));
+            this.btnLostBook.FlatAppearance.MouseDownBackColor = System.Drawing.Color.FromArgb(((int)(((byte)(238)))), ((int)(((byte)(218)))), ((int)(((byte)(215)))));
+            this.btnLostBook.FlatAppearance.MouseOverBackColor = System.Drawing.Color.FromArgb(((int)(((byte)(246)))), ((int)(((byte)(233)))), ((int)(((byte)(231)))));
+            this.btnLostBook.FlatStyle = System.Windows.Forms.FlatStyle.Flat;
             this.btnLostBook.Font = new System.Drawing.Font("Segoe UI", 9F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
+            this.btnLostBook.ForeColor = System.Drawing.Color.FromArgb(((int)(((byte)(140)))), ((int)(((byte)(59)))), ((int)(((byte)(59)))));
             this.btnLostBook.Location = new System.Drawing.Point(12, 423);
             this.btnLostBook.Name = "btnLostBook";
             this.btnLostBook.Size = new System.Drawing.Size(135, 48);
@@ -112,46 +121,55 @@
             this.btnLostBook.Text = "Lost Book";
             this.btnLostBook.UseVisualStyleBackColor = false;
             this.btnLostBook.Click += new System.EventHandler(this.btnLostBook_Click);
-            this.btnLostBook.ForeColor = System.Drawing.Color.FromArgb(140, 59, 59);
-            this.btnLostBook.FlatStyle = System.Windows.Forms.FlatStyle.Flat;
-            this.btnLostBook.Cursor = System.Windows.Forms.Cursors.Hand;
-            this.btnLostBook.FlatAppearance.BorderColor = System.Drawing.Color.FromArgb(140, 59, 59);
-            this.btnLostBook.FlatAppearance.BorderSize = 1;
-            this.btnLostBook.FlatAppearance.MouseOverBackColor = System.Drawing.Color.FromArgb(246, 233, 231);
-            this.btnLostBook.FlatAppearance.MouseDownBackColor = System.Drawing.Color.FromArgb(238, 218, 215);
             // 
-            // btnBack
+            // btnUserDetails
             // 
-            this.btnBack.BackColor = System.Drawing.Color.White;
-            this.btnBack.Font = new System.Drawing.Font("Segoe UI", 9F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
-            this.btnBack.Location = new System.Drawing.Point(725, 356);
-            this.btnBack.Name = "btnBack";
-            this.btnBack.Size = new System.Drawing.Size(135, 48);
-            this.btnBack.TabIndex = 1;
-            this.btnBack.Text = "Back";
-            this.btnBack.UseVisualStyleBackColor = false;
-            this.btnBack.Click += new System.EventHandler(this.btnBack_Click);
-            this.btnBack.ForeColor = System.Drawing.Color.FromArgb(43, 38, 32);
-            this.btnBack.FlatStyle = System.Windows.Forms.FlatStyle.Flat;
-            this.btnBack.Cursor = System.Windows.Forms.Cursors.Hand;
-            this.btnBack.FlatAppearance.BorderColor = System.Drawing.Color.FromArgb(221, 211, 191);
-            this.btnBack.FlatAppearance.BorderSize = 1;
-            this.btnBack.FlatAppearance.MouseOverBackColor = System.Drawing.Color.FromArgb(239, 233, 221);
-            this.btnBack.FlatAppearance.MouseDownBackColor = System.Drawing.Color.FromArgb(221, 211, 191);
+            this.btnUserDetails.BackColor = System.Drawing.Color.White;
+            this.btnUserDetails.Cursor = System.Windows.Forms.Cursors.Hand;
+            this.btnUserDetails.Enabled = false;
+            this.btnUserDetails.FlatAppearance.BorderColor = System.Drawing.Color.FromArgb(((int)(((byte)(221)))), ((int)(((byte)(211)))), ((int)(((byte)(191)))));
+            this.btnUserDetails.FlatAppearance.MouseDownBackColor = System.Drawing.Color.FromArgb(((int)(((byte)(221)))), ((int)(((byte)(211)))), ((int)(((byte)(191)))));
+            this.btnUserDetails.FlatAppearance.MouseOverBackColor = System.Drawing.Color.FromArgb(((int)(((byte)(239)))), ((int)(((byte)(233)))), ((int)(((byte)(221)))));
+            this.btnUserDetails.FlatStyle = System.Windows.Forms.FlatStyle.Flat;
+            this.btnUserDetails.Font = new System.Drawing.Font("Segoe UI", 9F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
+            this.btnUserDetails.ForeColor = System.Drawing.Color.FromArgb(((int)(((byte)(43)))), ((int)(((byte)(38)))), ((int)(((byte)(32)))));
+            this.btnUserDetails.Location = new System.Drawing.Point(725, 356);
+            this.btnUserDetails.Name = "btnUserDetails";
+            this.btnUserDetails.Size = new System.Drawing.Size(135, 48);
+            this.btnUserDetails.TabIndex = 1;
+            this.btnUserDetails.Text = "Details";
+            this.btnUserDetails.UseVisualStyleBackColor = false;
+            this.btnUserDetails.Click += new System.EventHandler(this.btnUserDetails_Click);
+            // 
+            // DataSelect
+            // 
+            this.DataSelect.HeaderText = "Select";
+            this.DataSelect.Name = "DataSelect";
+            this.DataSelect.ReadOnly = true;
+            // 
+            // cmbFilter
+            // 
+            this.cmbFilter.FormattingEnabled = true;
+            this.cmbFilter.Location = new System.Drawing.Point(12, 11);
+            this.cmbFilter.Name = "cmbFilter";
+            this.cmbFilter.Size = new System.Drawing.Size(255, 21);
+            this.cmbFilter.TabIndex = 2;
+            this.cmbFilter.Text = "-All Records-";
             // 
             // formRecords
             // 
             this.AutoScaleDimensions = new System.Drawing.SizeF(6F, 13F);
             this.AutoScaleMode = System.Windows.Forms.AutoScaleMode.Font;
-            this.BackColor = System.Drawing.Color.FromArgb(247, 243, 234);
+            this.BackColor = System.Drawing.Color.FromArgb(((int)(((byte)(247)))), ((int)(((byte)(243)))), ((int)(((byte)(234)))));
             this.ClientSize = new System.Drawing.Size(870, 483);
-            this.Controls.Add(this.btnBack);
+            this.Controls.Add(this.cmbFilter);
+            this.Controls.Add(this.btnUserDetails);
             this.Controls.Add(this.btnLostBook);
             this.Controls.Add(this.btnReturned);
             this.Controls.Add(this.dgvRecords);
-            this.StartPosition = System.Windows.Forms.FormStartPosition.CenterScreen;
             this.MaximizeBox = false;
             this.Name = "formRecords";
+            this.StartPosition = System.Windows.Forms.FormStartPosition.CenterScreen;
             this.Text = "Records";
             this.Load += new System.EventHandler(this.formRecords_Load);
             ((System.ComponentModel.ISupportInitialize)(this.dgvRecords)).EndInit();
@@ -164,6 +182,8 @@
         private System.Windows.Forms.DataGridView dgvRecords;
         private System.Windows.Forms.Button btnReturned;
         private System.Windows.Forms.Button btnLostBook;
-        private System.Windows.Forms.Button btnBack;
+        private System.Windows.Forms.Button btnUserDetails;
+        private System.Windows.Forms.DataGridViewCheckBoxColumn DataSelect;
+        private System.Windows.Forms.ComboBox cmbFilter;
     }
 }

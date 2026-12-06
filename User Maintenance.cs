@@ -16,12 +16,56 @@ namespace LMS
         string connectionString = Db.ConnectionString;
         SqlConnection con;
         SqlCommand cmd;
+        private bool _suppressIdEvents = false;
+        private bool _suppressFilter = false;
+
+        // for cmbUserType if one of them selected, txtStudentID will print one of these prefixes
+        private static string GetPrefixForUserType(string userType)
+        {
+            if (string.Equals(userType, "Teacher", StringComparison.OrdinalIgnoreCase)) return "TCH-";
+            if (string.Equals(userType, "Student", StringComparison.OrdinalIgnoreCase)) return "STU-";
+            return string.Empty;
+        }
+        // So it can detect the user type from the ID, if the user types in the ID first
+        private static string DetectUserTypeFromId(string studentId)
+        {
+            if (string.IsNullOrWhiteSpace(studentId)) return "-User Type-";
+            string trimmed = studentId.Trim();
+            if (trimmed.StartsWith("TCH-", StringComparison.OrdinalIgnoreCase)) return "Teacher";
+            if (trimmed.StartsWith("STU-", StringComparison.OrdinalIgnoreCase)) return "Student";
+            return "-User Type-";
+        }
+        // Strips the prefix from the ID, if it has one, and returns the rest of the ID
+        private static string StripIdBody(string text, string activePrefix)
+        {
+            string trimmed = (text ?? string.Empty).TrimStart();
+            if (trimmed.StartsWith("TCH-", StringComparison.OrdinalIgnoreCase) ||
+                trimmed.StartsWith("STU-", StringComparison.OrdinalIgnoreCase))
+            {
+                return trimmed.Substring(4);
+            }
+
+            if (!string.IsNullOrEmpty(activePrefix))
+            {
+                string stem = activePrefix.TrimEnd('-');
+                if (activePrefix.StartsWith(trimmed, StringComparison.OrdinalIgnoreCase))
+                    return string.Empty;
+                if (trimmed.StartsWith(stem, StringComparison.OrdinalIgnoreCase))
+                    return trimmed.Substring(stem.Length);
+            }
+
+            return trimmed;
+        }
+       
         private void resetFields()
         {
+            _suppressIdEvents = true;
             txtFirstName.Clear();
             txtLastName.Clear();
             txtContactNumber.Clear();
             txtStudentID.Clear();
+            cmbUserType.SelectedIndex = 0;
+            _suppressIdEvents = false;
 
             btnBack.Text = "Cancel";
             btnEdit.Text = "Edit";
@@ -32,19 +76,27 @@ namespace LMS
             btnRemove.Enabled = false;
             btnAdd.Enabled = true;
             dgvUsers.Enabled = true;
+            cmbTSfilter.Enabled = true;
             txtFirstName.Enabled = false;
             txtLastName.Enabled = false;
             txtContactNumber.Enabled = false;
             txtStudentID.Enabled = false;
+            cmbUserType.Enabled = false;
 
             txtFirstName.BackColor = Color.WhiteSmoke;
             txtLastName.BackColor = Color.WhiteSmoke;
             txtContactNumber.BackColor = Color.WhiteSmoke;
             txtStudentID.BackColor = Color.WhiteSmoke;
+            cmbUserType.BackColor = Color.WhiteSmoke;
         }
 
         public void loadUsers()
         {
+            string selectedFilter = cmbTSfilter.SelectedItem != null ? cmbTSfilter.SelectedItem.ToString() : string.Empty;
+            string filterPrefix = null;
+            if (selectedFilter == "Teacher") filterPrefix = "TCH-%";
+            else if (selectedFilter == "Student") filterPrefix = "STU-%";
+
             string query = @"SELECT 
                             u.User_ID,
                             u.FirstName,
@@ -52,12 +104,17 @@ namespace LMS
                             u.ContactNumber,
                             u.Student_ID
                          FROM TBL_Users u";
+            if (filterPrefix != null)
+                query += " WHERE u.Student_ID LIKE @Prefix";
 
             try
             {
                 con.Open();
                 using (SqlCommand queryCmd = new SqlCommand(query, con))
                 {
+                    if (filterPrefix != null)
+                        queryCmd.Parameters.AddWithValue("@Prefix", filterPrefix);
+
                     SqlDataAdapter da = new SqlDataAdapter(queryCmd);
                     DataTable dt = new DataTable();
                     da.Fill(dt);
@@ -80,6 +137,20 @@ namespace LMS
             InitializeComponent();
             Theme.Apply(this);
 
+            if (!cmbUserType.Items.Contains("-User Type-"))
+                cmbUserType.Items.Insert(0, "-User Type-");
+            cmbUserType.DropDownStyle = ComboBoxStyle.DropDownList;
+            cmbUserType.SelectedIndex = 0;
+
+            if (!cmbTSfilter.Items.Contains("-All Users-"))
+                cmbTSfilter.Items.Insert(0, "-All Users-");
+            cmbTSfilter.DropDownStyle = ComboBoxStyle.DropDownList;
+            cmbTSfilter.SelectedIndex = 0;
+
+            cmbUserType.SelectedIndexChanged += cmbUserType_SelectedIndexChanged;
+            txtStudentID.TextChanged += txtStudentID_TextChanged;
+            cmbTSfilter.SelectedIndexChanged += cmbTSfilter_SelectedIndexChanged;
+
             dgvUsers.MultiSelect = false;
             dgvUsers.AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill;
             this.Resize += (s, e) => LayoutFill();
@@ -100,6 +171,11 @@ namespace LMS
             foreach (TextBox tb in new TextBox[] { txtFirstName, txtLastName, txtContactNumber })
                 tb.Width = fieldW;
 
+            cmbUserType.Left = fieldLeft;
+            int idLeft = cmbUserType.Right + 6;
+            txtStudentID.Left = idLeft;
+            txtStudentID.Width = Math.Max(100, fieldLeft + fieldW - idLeft);
+
             foreach (Label l in new Label[] { lblFirstName, lblLastName, lblContactNumber, lblStudentID })
                 l.Left = labelRight - l.Width;
 
@@ -108,7 +184,9 @@ namespace LMS
             for (int i = 0; i < buttons.Length; i++)
                 buttons[i].SetBounds(pad + i * (bw + gap), 216, bw, 35);
 
-            int gridTop = 261;
+            cmbTSfilter.Location = new Point(pad, 263);
+
+            int gridTop = 290;
             dgvUsers.SetBounds(pad, gridTop, W - 2 * pad, Math.Max(80, H - pad - gridTop));
             RoundButton.roundbutton(this);
         }
@@ -116,6 +194,70 @@ namespace LMS
         private void frmUserMaintenance_Load(object sender, EventArgs e)
         {
             LayoutFill();
+            _suppressFilter = true;
+            cmbTSfilter.SelectedIndex = 0;
+            _suppressFilter = false;
+            resetFields();
+            loadUsers();
+        }
+
+        private void cmbUserType_SelectedIndexChanged(object sender, EventArgs e)
+        {
+            if (_suppressIdEvents || !txtStudentID.Enabled) return;
+
+            string prefix = GetPrefixForUserType(cmbUserType.Text);
+            string body = StripIdBody(txtStudentID.Text, prefix);
+
+            _suppressIdEvents = true;
+            txtStudentID.Text = prefix + body;
+            _suppressIdEvents = false;
+
+            txtStudentID.SelectionStart = txtStudentID.Text.Length;
+            txtStudentID.SelectionLength = 0;
+            txtStudentID.Focus();
+        }
+
+        private void txtStudentID_TextChanged(object sender, EventArgs e)
+        {
+            if (_suppressIdEvents || !txtStudentID.Enabled) return;
+
+            string prefix = GetPrefixForUserType(cmbUserType.Text);
+            string current = txtStudentID.Text;
+
+            if (string.IsNullOrEmpty(prefix))
+            {
+                string detected = DetectUserTypeFromId(current);
+                if (detected != "-User Type-")
+                {
+                    string expectedPrefix = GetPrefixForUserType(detected);
+                    int caret = txtStudentID.SelectionStart;
+                    _suppressIdEvents = true;
+                    cmbUserType.SelectedItem = detected;
+                    if (!current.StartsWith(expectedPrefix, StringComparison.Ordinal))
+                    {
+                        txtStudentID.Text = expectedPrefix + current.Substring(expectedPrefix.Length);
+                        txtStudentID.SelectionStart = Math.Min(caret, txtStudentID.Text.Length);
+                    }
+                    _suppressIdEvents = false;
+                }
+                return;
+            }
+
+            if (!current.StartsWith(prefix, StringComparison.Ordinal))
+            {
+                string body = StripIdBody(current, prefix);
+                bool wasEmpty = string.IsNullOrEmpty(body);
+                _suppressIdEvents = true;
+                txtStudentID.Text = prefix + body;
+                txtStudentID.SelectionStart = wasEmpty ? prefix.Length : txtStudentID.Text.Length;
+                txtStudentID.SelectionLength = 0;
+                _suppressIdEvents = false;
+            }
+        }
+
+        private void cmbTSfilter_SelectedIndexChanged(object sender, EventArgs e)
+        {
+            if (_suppressFilter) return;
             resetFields();
             loadUsers();
         }
@@ -126,7 +268,14 @@ namespace LMS
             string last = txtLastName.Text.Trim();
             string contact = txtContactNumber.Text.Trim();
             string studentId = txtStudentID.Text.Trim();
+            string prefix = GetPrefixForUserType(cmbUserType.Text);
 
+            if (string.IsNullOrEmpty(prefix))
+            {
+                MessageBox.Show("Please select a User Type (Teacher or Student).", "Incomplete Information", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                cmbUserType.Focus();
+                return false;
+            }
             if (string.IsNullOrEmpty(first) || string.IsNullOrEmpty(last) || string.IsNullOrEmpty(contact) || string.IsNullOrEmpty(studentId))
             {
                 MessageBox.Show("Please fill in all fields.", "Incomplete Information", MessageBoxButtons.OK, MessageBoxIcon.Warning);
@@ -138,9 +287,29 @@ namespace LMS
                 txtContactNumber.Focus();
                 return false;
             }
-            if (studentId.StartsWith("-") || studentId.EndsWith("-") || !studentId.All(c => char.IsDigit(c) || c == '-') || !studentId.Any(char.IsDigit))
+
+            if (!studentId.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
             {
-                MessageBox.Show("Student ID must contain numbers only (hyphens allowed, e.g. 2024-0001)!", "Invalid Input", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                studentId = prefix + StripIdBody(studentId, prefix);
+            }
+            else
+            {
+                studentId = prefix + studentId.Substring(prefix.Length);
+            }
+            _suppressIdEvents = true;
+            txtStudentID.Text = studentId;
+            _suppressIdEvents = false;
+
+            string idNumber = studentId.Substring(prefix.Length);
+            if (string.IsNullOrEmpty(idNumber) || idNumber.StartsWith("-") || idNumber.EndsWith("-") || !idNumber.All(c => char.IsDigit(c) || c == '-') || !idNumber.Any(char.IsDigit))
+            {
+                MessageBox.Show("School ID number after " + prefix + " must contain numbers only (hyphens allowed, e.g. " + prefix + "2024-0001)!", "Invalid Input", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                txtStudentID.Focus();
+                return false;
+            }
+            if (studentId.Length > 30)
+            {
+                MessageBox.Show("School ID cannot exceed 30 characters.", "Invalid Input", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 txtStudentID.Focus();
                 return false;
             }
@@ -162,16 +331,19 @@ namespace LMS
                 btnAdd.Text = "Save";
 
                 dgvUsers.Enabled = false;
+                cmbTSfilter.Enabled = false;
                 btnBack.Enabled = true;
                 txtFirstName.Enabled = true;
                 txtLastName.Enabled = true;
                 txtContactNumber.Enabled = true;
                 txtStudentID.Enabled = true;
+                cmbUserType.Enabled = true;
 
                 txtFirstName.BackColor = Color.White;
                 txtLastName.BackColor = Color.White;
                 txtContactNumber.BackColor = Color.White;
                 txtStudentID.BackColor = Color.White;
+                cmbUserType.BackColor = Color.White;
                 txtFirstName.Focus();
             }
             else
@@ -216,10 +388,14 @@ namespace LMS
         {
             if (e.RowIndex < 0 || dgvUsers.CurrentRow == null) return;
 
+            _suppressIdEvents = true;
             txtFirstName.Text = Convert.ToString(dgvUsers.CurrentRow.Cells["FirstName"].Value);
             txtLastName.Text = Convert.ToString(dgvUsers.CurrentRow.Cells["LastName"].Value);
             txtContactNumber.Text = Convert.ToString(dgvUsers.CurrentRow.Cells["ContactNumber"].Value);
-            txtStudentID.Text = Convert.ToString(dgvUsers.CurrentRow.Cells["Student_ID"].Value);
+            string studentId = Convert.ToString(dgvUsers.CurrentRow.Cells["Student_ID"].Value);
+            txtStudentID.Text = studentId;
+            cmbUserType.SelectedItem = DetectUserTypeFromId(studentId);
+            _suppressIdEvents = false;
 
             btnAdd.Enabled = false;
             btnEdit.Enabled = true;
@@ -236,17 +412,20 @@ namespace LMS
                 btnEdit.Text = "Update";
 
                 dgvUsers.Enabled = false;
+                cmbTSfilter.Enabled = false;
                 btnRemove.Enabled = false;
                 btnBack.Enabled = true;
                 txtFirstName.Enabled = true;
                 txtLastName.Enabled = true;
                 txtContactNumber.Enabled = true;
                 txtStudentID.Enabled = true;
+                cmbUserType.Enabled = true;
 
                 txtFirstName.BackColor = Color.White;
                 txtLastName.BackColor = Color.White;
                 txtContactNumber.BackColor = Color.White;
                 txtStudentID.BackColor = Color.White;
+                cmbUserType.BackColor = Color.White;
                 txtFirstName.Focus();
             }
             else
