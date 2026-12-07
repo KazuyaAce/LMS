@@ -124,7 +124,11 @@ namespace LMS
                     if (dgvUsers.Columns.Contains("FirstName")) dgvUsers.Columns["FirstName"].FillWeight = 100;
                     if (dgvUsers.Columns.Contains("LastName")) dgvUsers.Columns["LastName"].FillWeight = 100;
                     if (dgvUsers.Columns.Contains("ContactNumber")) dgvUsers.Columns["ContactNumber"].FillWeight = 100;
-                    if (dgvUsers.Columns.Contains("Student_ID")) dgvUsers.Columns["Student_ID"].FillWeight = 120;
+                    if (dgvUsers.Columns.Contains("Student_ID"))
+                    {
+                        dgvUsers.Columns["Student_ID"].HeaderText = "ID";
+                        dgvUsers.Columns["Student_ID"].FillWeight = 120;
+                    }
                 }
             }
             finally

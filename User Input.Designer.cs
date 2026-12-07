@@ -34,6 +34,8 @@
             this.lblBookSelect = new System.Windows.Forms.Label();
             this.tbxBookSelect = new System.Windows.Forms.TextBox();
             this.cmbUserName = new System.Windows.Forms.ComboBox();
+            this.lblBorrowerID = new System.Windows.Forms.Label();
+            this.tbxBorrowerID = new System.Windows.Forms.TextBox();
             this.SuspendLayout();
             // 
             // lblFirstName
@@ -58,7 +60,7 @@
             this.btnSubmit.FlatStyle = System.Windows.Forms.FlatStyle.Flat;
             this.btnSubmit.Font = new System.Drawing.Font("Segoe UI", 14.25F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
             this.btnSubmit.ForeColor = System.Drawing.Color.White;
-            this.btnSubmit.Location = new System.Drawing.Point(252, 111);
+            this.btnSubmit.Location = new System.Drawing.Point(252, 146);
             this.btnSubmit.Name = "btnSubmit";
             this.btnSubmit.Size = new System.Drawing.Size(94, 35);
             this.btnSubmit.TabIndex = 5;
@@ -76,7 +78,7 @@
             this.btnCancel.FlatStyle = System.Windows.Forms.FlatStyle.Flat;
             this.btnCancel.Font = new System.Drawing.Font("Segoe UI", 14.25F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
             this.btnCancel.ForeColor = System.Drawing.Color.FromArgb(((int)(((byte)(43)))), ((int)(((byte)(38)))), ((int)(((byte)(32)))));
-            this.btnCancel.Location = new System.Drawing.Point(31, 111);
+            this.btnCancel.Location = new System.Drawing.Point(31, 146);
             this.btnCancel.Name = "btnCancel";
             this.btnCancel.Size = new System.Drawing.Size(94, 35);
             this.btnCancel.TabIndex = 6;
@@ -121,13 +123,40 @@
             this.cmbUserName.TabIndex = 8;
             this.cmbUserName.SelectedIndexChanged += new System.EventHandler(this.cmbUserName_SelectedIndexChanged);
             // 
+            // lblBorrowerID
+            // 
+            this.lblBorrowerID.AutoSize = true;
+            this.lblBorrowerID.Font = new System.Drawing.Font("Segoe UI", 11F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
+            this.lblBorrowerID.ForeColor = System.Drawing.Color.FromArgb(((int)(((byte)(43)))), ((int)(((byte)(38)))), ((int)(((byte)(32)))));
+            this.lblBorrowerID.Location = new System.Drawing.Point(23, 100);
+            this.lblBorrowerID.Margin = new System.Windows.Forms.Padding(6, 0, 6, 0);
+            this.lblBorrowerID.Name = "lblBorrowerID";
+            this.lblBorrowerID.Size = new System.Drawing.Size(96, 20);
+            this.lblBorrowerID.TabIndex = 9;
+            this.lblBorrowerID.Text = "Borrower ID:";
+            // 
+            // tbxBorrowerID
+            // 
+            this.tbxBorrowerID.BackColor = System.Drawing.Color.White;
+            this.tbxBorrowerID.BorderStyle = System.Windows.Forms.BorderStyle.FixedSingle;
+            this.tbxBorrowerID.Enabled = false;
+            this.tbxBorrowerID.Font = new System.Drawing.Font("Segoe UI", 9.5F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
+            this.tbxBorrowerID.Location = new System.Drawing.Point(136, 98);
+            this.tbxBorrowerID.Name = "tbxBorrowerID";
+            this.tbxBorrowerID.ReadOnly = true;
+            this.tbxBorrowerID.Size = new System.Drawing.Size(226, 24);
+            this.tbxBorrowerID.TabIndex = 10;
+            this.tbxBorrowerID.TabStop = false;
+            // 
             // Form1
             // 
             this.AutoScaleDimensions = new System.Drawing.SizeF(11F, 25F);
             this.AutoScaleMode = System.Windows.Forms.AutoScaleMode.Font;
             this.BackColor = System.Drawing.Color.FromArgb(((int)(((byte)(247)))), ((int)(((byte)(243)))), ((int)(((byte)(234)))));
-            this.ClientSize = new System.Drawing.Size(374, 158);
+            this.ClientSize = new System.Drawing.Size(374, 194);
             this.ControlBox = false;
+            this.Controls.Add(this.tbxBorrowerID);
+            this.Controls.Add(this.lblBorrowerID);
             this.Controls.Add(this.cmbUserName);
             this.Controls.Add(this.tbxBookSelect);
             this.Controls.Add(this.btnCancel);
@@ -152,5 +181,7 @@
         private System.Windows.Forms.Label lblBookSelect;
         private System.Windows.Forms.TextBox tbxBookSelect;
         private System.Windows.Forms.ComboBox cmbUserName;
+        private System.Windows.Forms.Label lblBorrowerID;
+        private System.Windows.Forms.TextBox tbxBorrowerID;
     }
 }

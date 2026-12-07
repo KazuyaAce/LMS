@@ -5,6 +5,7 @@ using System.Data;
 using System.Data.SqlClient;
 using System.Drawing;
 using System.Linq;
+using System.Runtime.InteropServices;
 using System.Text;
 using System.Threading.Tasks;
 using System.Windows.Forms;
@@ -18,9 +19,63 @@ namespace LMS
         SqlConnection con;
         SqlCommand cmd;
 
+        private sealed class UserOption
+        {
+            public int UserId { get; set; }
+            public string StudentId { get; set; }
+            public string FullName { get; set; }
+            public override string ToString() { return FullName; }
+        }
+
         // stops the TextUpdate handler from re-triggering itself while it rebuilds the list
         private bool _filteringUsers = false;
         private readonly int _bookId;
+        private readonly List<UserOption> _allUsers = new List<UserOption>();
+
+        private const uint SWP_NOMOVE = 0x0002;
+        private const uint SWP_NOZORDER = 0x0004;
+        private const uint SWP_NOACTIVATE = 0x0010;
+
+        [StructLayout(LayoutKind.Sequential)]
+        private struct RECT { public int Left, Top, Right, Bottom; }
+
+        [StructLayout(LayoutKind.Sequential)]
+        private struct COMBOBOXINFO
+        {
+            public int cbSize;
+            public RECT rcItem;
+            public RECT rcButton;
+            public int stateButton;
+            public IntPtr hwndCombo;
+            public IntPtr hwndEdit;
+            public IntPtr hwndList;
+        }
+
+        [DllImport("user32.dll")]
+        private static extern bool GetComboBoxInfo(IntPtr hwndCombo, ref COMBOBOXINFO info);
+
+        [DllImport("user32.dll")]
+        private static extern bool GetWindowRect(IntPtr hWnd, out RECT lpRect);
+
+        [DllImport("user32.dll")]
+        private static extern bool SetWindowPos(IntPtr hWnd, IntPtr hWndInsertAfter, int X, int Y, int cx, int cy, uint uFlags);
+
+        private void ResizeDropDownList(int itemCount)
+        {
+            if (itemCount <= 0 || !cmbUserName.IsHandleCreated) return;
+
+            COMBOBOXINFO info = new COMBOBOXINFO();
+            info.cbSize = Marshal.SizeOf(typeof(COMBOBOXINFO));
+            if (!GetComboBoxInfo(cmbUserName.Handle, ref info) || info.hwndList == IntPtr.Zero) return;
+
+            RECT rc;
+            if (!GetWindowRect(info.hwndList, out rc)) return;
+
+            int visibleRows = Math.Min(itemCount, cmbUserName.MaxDropDownItems);
+            int listHeight = visibleRows * cmbUserName.ItemHeight + 2;
+            SetWindowPos(info.hwndList, IntPtr.Zero, 0, 0, rc.Right - rc.Left, listHeight,
+                SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);
+        }
 
         private DateTime CalculateDueDate(DateTime startDate, int businessDaysToAdd)
         {
@@ -43,15 +98,33 @@ namespace LMS
             try
             {
                 con.Open();
-                cmd.CommandText = "SELECT User_ID, ISNULL(LastName, '') + ', ' + ISNULL(FirstName, '') AS [FullName] FROM TBL_Users ORDER BY LastName ASC";
-                SqlDataAdapter adapter = new SqlDataAdapter(cmd);
-                DataTable dt = new DataTable();
-                adapter.Fill(dt);
+                cmd.CommandText = "SELECT User_ID, ISNULL(Student_ID, '') AS [Student_ID], ISNULL(LastName, '') + ', ' + ISNULL(FirstName, '') AS [FullName] FROM TBL_Users ORDER BY LastName ASC";
+                _allUsers.Clear();
+                using (SqlDataReader reader = cmd.ExecuteReader())
+                {
+                    while (reader.Read())
+                    {
+                        _allUsers.Add(new UserOption
+                        {
+                            UserId = Convert.ToInt32(reader["User_ID"]),
+                            StudentId = Convert.ToString(reader["Student_ID"]),
+                            FullName = Convert.ToString(reader["FullName"])
+                        });
+                    }
+                }
 
-                cmbUserName.DataSource = dt.DefaultView;
-                cmbUserName.DisplayMember = "FullName";
-                cmbUserName.ValueMember = "User_ID";
-                cmbUserName.SelectedIndex = -1;
+                cmbUserName.BeginUpdate();
+                try
+                {
+                    cmbUserName.Items.Clear();
+                    cmbUserName.Items.AddRange(_allUsers.ToArray());
+                    cmbUserName.SelectedIndex = -1;
+                }
+                finally
+                {
+                    cmbUserName.EndUpdate();
+                }
+                tbxBorrowerID.Clear();
             }
             finally
             {
@@ -69,6 +142,7 @@ namespace LMS
             _bookId = bookId;
             tbxBookSelect.Text = bookTitle;
             tbxBookSelect.ReadOnly = true;
+            tbxBorrowerID.ReadOnly = true;
 
             // Type-to-search: we filter the list ourselves (matches ANYWHERE in the name).
             // The built-in autocomplete must stay OFF - it fights with our filtering and
@@ -95,13 +169,14 @@ namespace LMS
             DateTime borrowDate = DateTime.Now;
             DateTime dueDate = CalculateDueDate(borrowDate, 3);
 
-            if (cmbUserName.SelectedIndex == -1 || cmbUserName.SelectedValue == null)
+            UserOption selectedUser = cmbUserName.SelectedItem as UserOption;
+            if (selectedUser == null || !string.Equals(cmbUserName.Text, selectedUser.FullName, StringComparison.Ordinal))
             {
                 MessageBox.Show("Please select a valid borrower name from the list.", "Missing Selection");
                 return;
             }
 
-            int currentUserId = Convert.ToInt32(cmbUserName.SelectedValue);
+            int currentUserId = selectedUser.UserId;
             bool saved = false;
 
             try
@@ -213,33 +288,58 @@ namespace LMS
         {
             if (_filteringUsers) return;
 
-            DataView view = cmbUserName.DataSource as DataView;
-            if (view == null) return;
-
             _filteringUsers = true;
             try
             {
                 string text = cmbUserName.Text;
                 int pos = cmbUserName.SelectionStart;
 
-                // escape characters that have a special meaning inside a RowFilter LIKE
-                string safe = text.Replace("'", "''")
-                                  .Replace("[", "[[]")
-                                  .Replace("%", "[%]")
-                                  .Replace("*", "[*]");
+                List<UserOption> matches = new List<UserOption>();
+                foreach (UserOption user in _allUsers)
+                {
+                    if (string.IsNullOrEmpty(text) ||
+                        user.FullName.IndexOf(text, StringComparison.OrdinalIgnoreCase) >= 0)
+                    {
+                        matches.Add(user);
+                    }
+                }
 
-                view.RowFilter = "FullName LIKE '%" + safe + "%'";
+                // Close before clearing items so WinForms doesn't close an open empty ComboLBox.
+                if (matches.Count == 0 && cmbUserName.DroppedDown)
+                    cmbUserName.DroppedDown = false;
 
-                // Changing the filter makes the combo box quietly select the first match.
-                // Clear that, so a borrower is only chosen when the user actually clicks one.
-                cmbUserName.SelectedIndex = -1;
+                cmbUserName.BeginUpdate();
+                try
+                {
+                    cmbUserName.Items.Clear();
+                    if (matches.Count > 0)
+                        cmbUserName.Items.AddRange(matches.ToArray());
+                }
+                finally
+                {
+                    cmbUserName.EndUpdate();
+                }
 
-                cmbUserName.DroppedDown = view.Count > 0;
+                if (matches.Count > 0)
+                {
+                    if (!cmbUserName.DroppedDown)
+                        cmbUserName.DroppedDown = true;
+
+                    ResizeDropDownList(matches.Count);
+                }
+
                 Cursor.Current = Cursors.Default;   // the mouse pointer disappears otherwise
 
-                cmbUserName.Text = text;
-                cmbUserName.SelectionStart = pos;
+                if (cmbUserName.Text != text)
+                    cmbUserName.Text = text;
+                cmbUserName.SelectionStart = Math.Min(pos, text.Length);
                 cmbUserName.SelectionLength = 0;
+
+                UserOption selected = cmbUserName.SelectedItem as UserOption;
+                if (selected != null && string.Equals(text, selected.FullName, StringComparison.Ordinal))
+                    tbxBorrowerID.Text = selected.StudentId;
+                else
+                    tbxBorrowerID.Clear();
             }
             finally
             {
@@ -249,7 +349,10 @@ namespace LMS
 
         private void cmbUserName_SelectedIndexChanged(object sender, EventArgs e)
         {
+            if (_filteringUsers) return;
 
+            UserOption selected = cmbUserName.SelectedItem as UserOption;
+            tbxBorrowerID.Text = selected != null ? selected.StudentId : string.Empty;
         }
 
     }
