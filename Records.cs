@@ -844,7 +844,7 @@ namespace LMS
             btnReturned.Enabled = targets.Any(r => IsReturnable(StatusOf(r)));
             btnLostBook.Enabled = targets.Any(r => IsActiveBorrow(StatusOf(r)));
             btnUserDetails.Enabled = checkedRows.Count == 1
-                || (checkedRows.Count == 0 && dgvRecords.CurrentRow != null && dgvRecords.SelectedRows.Count > 0);
+                || (checkedRows.Count == 0 && dgvRecords.CurrentRow != null && dgvRecords.SelectedRows.Count == 1);
         }
 
         private void dgvRecords_SelectionChanged(object sender, EventArgs e)
