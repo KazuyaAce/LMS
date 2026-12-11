@@ -189,8 +189,8 @@ namespace LMS
 
             dgvRecords.MultiSelect = false;
             dgvRecords.AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill;
+            dgvRecords.ShowCellToolTips = false;
             dgvRecords.CellFormatting += dgvRecords_CellFormatting;
-            dgvRecords.CellToolTipTextNeeded += dgvRecords_CellToolTipTextNeeded;
             dgvRecords.SelectionChanged += dgvRecords_SelectionChanged;
             dgvRecords.CellDoubleClick += dgvRecords_CellDoubleClick;
             this.Resize += (s, e) => LayoutFill();
@@ -329,35 +329,6 @@ namespace LMS
             else
             {
                 e.CellStyle.ForeColor = Color.FromArgb(43, 38, 32);
-            }
-        }
-
-        // Hovering a returned-lost-book or lost-book row shows details & lost duration
-        private void dgvRecords_CellToolTipTextNeeded(object sender, DataGridViewCellToolTipTextNeededEventArgs e)
-        {
-            if (e.RowIndex < 0) return;
-            DataGridViewRow row = dgvRecords.Rows[e.RowIndex];
-            List<string> lines = new List<string>();
-
-            if (StatusOf(row) == "Lost" && dgvRecords.Columns.Contains("Lost_Date"))
-            {
-                DateTime? lostDate = AsNullableDate(row.Cells["Lost_Date"].Value);
-                if (lostDate.HasValue)
-                {
-                    int days = Math.Max(0, (DateTime.Today - lostDate.Value.Date).Days);
-                    lines.Add("Lost since: " + lostDate.Value.ToString("dd/MM/yy") + " (" + days + " day(s))");
-                }
-            }
-
-            object notes = row.Cells["Return_Notes"].Value;
-            if (notes != null && notes != DBNull.Value && notes.ToString() != "")
-            {
-                lines.Add("Return details: " + notes.ToString());
-            }
-
-            if (lines.Count > 0)
-            {
-                e.ToolTipText = string.Join("\n", lines);
             }
         }
 
