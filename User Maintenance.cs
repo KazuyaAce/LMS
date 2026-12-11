@@ -5,6 +5,7 @@ using System.Data;
 using System.Data.SqlClient;
 using System.Drawing;
 using System.Linq;
+using System.Runtime.InteropServices;
 using System.Text;
 using System.Threading.Tasks;
 using System.Windows.Forms;
@@ -13,6 +14,12 @@ namespace LMS
 {
     public partial class frmUserMaintenance : Form
     {
+        private const int EM_SETCUEBANNER = 0x1501;
+        private static readonly Color LockedFieldBackColor = Color.FromArgb(212, 204, 188);
+
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+        private static extern IntPtr SendMessage(IntPtr hWnd, int msg, IntPtr wParam, string lParam);
+
         string connectionString = Db.ConnectionString;
         SqlConnection con;
         SqlCommand cmd;
@@ -57,6 +64,49 @@ namespace LMS
             return trimmed;
         }
        
+        private static void SetCueBanner(TextBox box, string hint)
+        {
+            if (box != null && box.IsHandleCreated)
+            {
+                SendMessage(box.Handle, EM_SETCUEBANNER, (IntPtr)1, hint);
+            }
+        }
+
+        private void ApplyInputHints(bool editable)
+        {
+            if (editable)
+            {
+                SetCueBanner(txtFirstName, "e.g. Juan");
+                SetCueBanner(txtLastName, "e.g. Dela Cruz");
+                SetCueBanner(txtContactNumber, "Numbers only (e.g. 09123456789)");
+                SetCueBanner(txtStudentID, "Select User Type, then enter ID (e.g. 2024-0001)");
+            }
+            else
+            {
+                SetCueBanner(txtFirstName, "Click 'Add' or select a user to edit");
+                SetCueBanner(txtLastName, "Click 'Add' or select a user to edit");
+                SetCueBanner(txtContactNumber, "e.g. 09123456789 (numbers only)");
+                SetCueBanner(txtStudentID, "e.g. STU-2024-0001 or TCH-0001");
+            }
+        }
+
+        private void SetFieldsEditable(bool editable)
+        {
+            TextBox[] inputs = { txtFirstName, txtLastName, txtContactNumber, txtStudentID };
+            foreach (TextBox tb in inputs)
+            {
+                tb.Enabled = true;
+                tb.ReadOnly = !editable;
+                tb.TabStop = editable;
+                tb.BackColor = editable ? Color.White : LockedFieldBackColor;
+                tb.ForeColor = editable ? Color.FromArgb(43, 38, 32) : Color.FromArgb(75, 68, 58);
+            }
+
+            cmbUserType.Enabled = editable;
+            cmbUserType.BackColor = editable ? Color.White : LockedFieldBackColor;
+            ApplyInputHints(editable);
+        }
+
         private void resetFields()
         {
             _suppressIdEvents = true;
@@ -77,17 +127,7 @@ namespace LMS
             btnAdd.Enabled = true;
             dgvUsers.Enabled = true;
             cmbTSfilter.Enabled = true;
-            txtFirstName.Enabled = false;
-            txtLastName.Enabled = false;
-            txtContactNumber.Enabled = false;
-            txtStudentID.Enabled = false;
-            cmbUserType.Enabled = false;
-
-            txtFirstName.BackColor = Color.WhiteSmoke;
-            txtLastName.BackColor = Color.WhiteSmoke;
-            txtContactNumber.BackColor = Color.WhiteSmoke;
-            txtStudentID.BackColor = Color.WhiteSmoke;
-            cmbUserType.BackColor = Color.WhiteSmoke;
+            SetFieldsEditable(false);
         }
 
         public void loadUsers()
@@ -207,7 +247,7 @@ namespace LMS
 
         private void cmbUserType_SelectedIndexChanged(object sender, EventArgs e)
         {
-            if (_suppressIdEvents || !txtStudentID.Enabled) return;
+            if (_suppressIdEvents || txtStudentID.ReadOnly) return;
 
             string prefix = GetPrefixForUserType(cmbUserType.Text);
             string body = StripIdBody(txtStudentID.Text, prefix);
@@ -223,7 +263,7 @@ namespace LMS
 
         private void txtStudentID_TextChanged(object sender, EventArgs e)
         {
-            if (_suppressIdEvents || !txtStudentID.Enabled) return;
+            if (_suppressIdEvents || txtStudentID.ReadOnly) return;
 
             string prefix = GetPrefixForUserType(cmbUserType.Text);
             string current = txtStudentID.Text;
@@ -337,17 +377,7 @@ namespace LMS
                 dgvUsers.Enabled = false;
                 cmbTSfilter.Enabled = false;
                 btnBack.Enabled = true;
-                txtFirstName.Enabled = true;
-                txtLastName.Enabled = true;
-                txtContactNumber.Enabled = true;
-                txtStudentID.Enabled = true;
-                cmbUserType.Enabled = true;
-
-                txtFirstName.BackColor = Color.White;
-                txtLastName.BackColor = Color.White;
-                txtContactNumber.BackColor = Color.White;
-                txtStudentID.BackColor = Color.White;
-                cmbUserType.BackColor = Color.White;
+                SetFieldsEditable(true);
                 txtFirstName.Focus();
             }
             else
@@ -419,17 +449,7 @@ namespace LMS
                 cmbTSfilter.Enabled = false;
                 btnRemove.Enabled = false;
                 btnBack.Enabled = true;
-                txtFirstName.Enabled = true;
-                txtLastName.Enabled = true;
-                txtContactNumber.Enabled = true;
-                txtStudentID.Enabled = true;
-                cmbUserType.Enabled = true;
-
-                txtFirstName.BackColor = Color.White;
-                txtLastName.BackColor = Color.White;
-                txtContactNumber.BackColor = Color.White;
-                txtStudentID.BackColor = Color.White;
-                cmbUserType.BackColor = Color.White;
+                SetFieldsEditable(true);
                 txtFirstName.Focus();
             }
             else

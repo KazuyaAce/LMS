@@ -37,6 +37,9 @@
             this.btnUserDetails = new System.Windows.Forms.Button();
             this.DataSelect = new System.Windows.Forms.DataGridViewCheckBoxColumn();
             this.cmbFilter = new System.Windows.Forms.ComboBox();
+            this.txtSearchUser = new System.Windows.Forms.TextBox();
+            this.btnBackup = new System.Windows.Forms.Button();
+            this.btnClearCompleted = new System.Windows.Forms.Button();
             ((System.ComponentModel.ISupportInitialize)(this.dgvRecords)).BeginInit();
             this.SuspendLayout();
             // 
@@ -149,12 +152,62 @@
             // 
             // cmbFilter
             // 
+            this.cmbFilter.BackColor = System.Drawing.Color.White;
+            this.cmbFilter.FlatStyle = System.Windows.Forms.FlatStyle.Flat;
+            this.cmbFilter.Font = new System.Drawing.Font("Segoe UI", 9.5F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
+            this.cmbFilter.ForeColor = System.Drawing.Color.FromArgb(((int)(((byte)(43)))), ((int)(((byte)(38)))), ((int)(((byte)(32)))));
             this.cmbFilter.FormattingEnabled = true;
-            this.cmbFilter.Location = new System.Drawing.Point(12, 11);
+            this.cmbFilter.Location = new System.Drawing.Point(671, 13);
             this.cmbFilter.Name = "cmbFilter";
-            this.cmbFilter.Size = new System.Drawing.Size(255, 21);
-            this.cmbFilter.TabIndex = 2;
+            this.cmbFilter.Size = new System.Drawing.Size(175, 25);
+            this.cmbFilter.TabIndex = 3;
             this.cmbFilter.Text = "-All Records-";
+            // 
+            // txtSearchUser
+            // 
+            this.txtSearchUser.BackColor = System.Drawing.Color.White;
+            this.txtSearchUser.BorderStyle = System.Windows.Forms.BorderStyle.FixedSingle;
+            this.txtSearchUser.Font = new System.Drawing.Font("Segoe UI", 9.5F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
+            this.txtSearchUser.Location = new System.Drawing.Point(24, 13);
+            this.txtSearchUser.Name = "txtSearchUser";
+            this.txtSearchUser.Size = new System.Drawing.Size(637, 24);
+            this.txtSearchUser.TabIndex = 2;
+            // 
+            // btnBackup
+            // 
+            this.btnBackup.BackColor = System.Drawing.Color.White;
+            this.btnBackup.Cursor = System.Windows.Forms.Cursors.Hand;
+            this.btnBackup.FlatAppearance.BorderColor = System.Drawing.Color.FromArgb(((int)(((byte)(47)))), ((int)(((byte)(79)))), ((int)(((byte)(67)))));
+            this.btnBackup.FlatAppearance.MouseDownBackColor = System.Drawing.Color.FromArgb(((int)(((byte)(220)))), ((int)(((byte)(230)))), ((int)(((byte)(223)))));
+            this.btnBackup.FlatAppearance.MouseOverBackColor = System.Drawing.Color.FromArgb(((int)(((byte)(236)))), ((int)(((byte)(243)))), ((int)(((byte)(238)))));
+            this.btnBackup.FlatStyle = System.Windows.Forms.FlatStyle.Flat;
+            this.btnBackup.Font = new System.Drawing.Font("Segoe UI", 9F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
+            this.btnBackup.ForeColor = System.Drawing.Color.FromArgb(((int)(((byte)(47)))), ((int)(((byte)(79)))), ((int)(((byte)(67)))));
+            this.btnBackup.Location = new System.Drawing.Point(320, 356);
+            this.btnBackup.Name = "btnBackup";
+            this.btnBackup.Size = new System.Drawing.Size(130, 48);
+            this.btnBackup.TabIndex = 4;
+            this.btnBackup.Text = "Backup...";
+            this.btnBackup.UseVisualStyleBackColor = false;
+            this.btnBackup.Click += new System.EventHandler(this.btnBackup_Click);
+            // 
+            // btnClearCompleted
+            // 
+            this.btnClearCompleted.BackColor = System.Drawing.Color.White;
+            this.btnClearCompleted.Cursor = System.Windows.Forms.Cursors.Hand;
+            this.btnClearCompleted.FlatAppearance.BorderColor = System.Drawing.Color.FromArgb(((int)(((byte)(140)))), ((int)(((byte)(59)))), ((int)(((byte)(59)))));
+            this.btnClearCompleted.FlatAppearance.MouseDownBackColor = System.Drawing.Color.FromArgb(((int)(((byte)(238)))), ((int)(((byte)(218)))), ((int)(((byte)(215)))));
+            this.btnClearCompleted.FlatAppearance.MouseOverBackColor = System.Drawing.Color.FromArgb(((int)(((byte)(246)))), ((int)(((byte)(233)))), ((int)(((byte)(231)))));
+            this.btnClearCompleted.FlatStyle = System.Windows.Forms.FlatStyle.Flat;
+            this.btnClearCompleted.Font = new System.Drawing.Font("Segoe UI", 9F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
+            this.btnClearCompleted.ForeColor = System.Drawing.Color.FromArgb(((int)(((byte)(140)))), ((int)(((byte)(59)))), ((int)(((byte)(59)))));
+            this.btnClearCompleted.Location = new System.Drawing.Point(466, 356);
+            this.btnClearCompleted.Name = "btnClearCompleted";
+            this.btnClearCompleted.Size = new System.Drawing.Size(130, 48);
+            this.btnClearCompleted.TabIndex = 5;
+            this.btnClearCompleted.Text = "Clear Completed";
+            this.btnClearCompleted.UseVisualStyleBackColor = false;
+            this.btnClearCompleted.Click += new System.EventHandler(this.btnClearCompleted_Click);
             // 
             // formRecords
             // 
@@ -162,8 +215,11 @@
             this.AutoScaleMode = System.Windows.Forms.AutoScaleMode.Font;
             this.BackColor = System.Drawing.Color.FromArgb(((int)(((byte)(247)))), ((int)(((byte)(243)))), ((int)(((byte)(234)))));
             this.ClientSize = new System.Drawing.Size(870, 483);
+            this.Controls.Add(this.txtSearchUser);
             this.Controls.Add(this.cmbFilter);
             this.Controls.Add(this.btnUserDetails);
+            this.Controls.Add(this.btnClearCompleted);
+            this.Controls.Add(this.btnBackup);
             this.Controls.Add(this.btnLostBook);
             this.Controls.Add(this.btnReturned);
             this.Controls.Add(this.dgvRecords);
@@ -185,5 +241,8 @@
         private System.Windows.Forms.Button btnUserDetails;
         private System.Windows.Forms.DataGridViewCheckBoxColumn DataSelect;
         private System.Windows.Forms.ComboBox cmbFilter;
+        private System.Windows.Forms.TextBox txtSearchUser;
+        private System.Windows.Forms.Button btnBackup;
+        private System.Windows.Forms.Button btnClearCompleted;
     }
 }

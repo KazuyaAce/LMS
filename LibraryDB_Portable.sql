@@ -52,6 +52,7 @@ CREATE TABLE [dbo].[TBL_Records](
     [Due_Date]     [date] NULL,
     [Return_Date]  [date] NULL,
     [Is_Lost]      [bit] NOT NULL DEFAULT (0),
+    [Lost_Date]    [date] NULL,
     [Return_Notes] [nvarchar](500) NULL
 );
 GO

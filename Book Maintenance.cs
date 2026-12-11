@@ -13,10 +13,29 @@ namespace LMS
 {
     public partial class formBookMaintenance : Form
     {
+        private static readonly Color LockedFieldBackColor = Color.FromArgb(212, 204, 188);
         string connectionString = Db.ConnectionString;
         SqlConnection con;
         SqlCommand cmd;
         private bool _suppressSearch = false;
+
+        private void SetFieldsEditable(bool editable)
+        {
+            TextBox[] inputs = { txtISBN, txbBookTitle, txbAuthor, tbxDesc };
+            foreach (TextBox tb in inputs)
+            {
+                tb.Enabled = true;
+                tb.ReadOnly = !editable;
+                tb.TabStop = editable;
+                tb.BackColor = editable ? Color.White : LockedFieldBackColor;
+                tb.ForeColor = editable ? Color.FromArgb(43, 38, 32) : Color.FromArgb(75, 68, 58);
+            }
+
+            cmbCategory.Enabled = editable;
+            cmbCategory.BackColor = editable ? Color.White : LockedFieldBackColor;
+            numQuantity.Enabled = editable;
+            numQuantity.BackColor = editable ? Color.White : LockedFieldBackColor;
+        }
 
         private void ClearFields()
         {
@@ -25,25 +44,16 @@ namespace LMS
             cmbCategory.SelectedIndex = -1;
             tbxDesc.Clear();
             txtISBN.Clear();
-            tbxDesc.BackColor = Color.WhiteSmoke;
-            txbBookTitle.BackColor = Color.WhiteSmoke;
-            txbAuthor.BackColor = Color.WhiteSmoke;
-            txtISBN.BackColor = Color.WhiteSmoke;
 
-            txtISBN.Enabled = false;
             dgvBookList.Enabled = true;
             btnAddBook.Enabled = true;
-            txbBookTitle.Enabled = false;
-            txbAuthor.Enabled = false;
-            cmbCategory.Enabled = false;
-            tbxDesc.Enabled = false;
             btnRemove.Enabled = false;
             btnEdit.Enabled = false;
-            numQuantity.Enabled = false;
             btnBack.Enabled = false;
             btnAddBook.Text = "Add Book";
             btnEdit.Text = "Edit";
             numQuantity.Value = 1;
+            SetFieldsEditable(false);
         }
 
         public void loadBooks(string searchKeyword = null)
@@ -255,20 +265,11 @@ namespace LMS
             {
                 if (dgvBookList.CurrentRow == null) return;
                 btnEdit.Text = "Update";
-                txtISBN.Enabled = true;
                 btnBack.Enabled = true;
                 btnAddBook.Enabled = false;
                 btnRemove.Enabled = false;
                 dgvBookList.Enabled = false;
-                txbBookTitle.Enabled = true;
-                txbAuthor.Enabled = true;
-                cmbCategory.Enabled = true;
-                tbxDesc.Enabled = true;
-                numQuantity.Enabled = true;
-                tbxDesc.BackColor = Color.White;
-                txbBookTitle.BackColor = Color.White;
-                txbAuthor.BackColor = Color.White;
-                txtISBN.BackColor = Color.White;
+                SetFieldsEditable(true);
             }
             else
             {
@@ -397,20 +398,11 @@ namespace LMS
             if (btnAddBook.Text == "Add Book")
             {
                 btnBack.Enabled = true;
-                txtISBN.Enabled = true;
                 btnAddBook.Text = "Save";
                 btnEdit.Enabled = false;
                 btnRemove.Enabled = false;
-                txbBookTitle.Enabled = true;
-                txbAuthor.Enabled = true;
-                cmbCategory.Enabled = true;
-                tbxDesc.Enabled = true;
                 dgvBookList.Enabled = false;
-                numQuantity.Enabled = true;
-                tbxDesc.BackColor = Color.White;
-                txbBookTitle.BackColor = Color.White;
-                txbAuthor.BackColor = Color.White;
-                txtISBN.BackColor = Color.White;
+                SetFieldsEditable(true);
                 txbBookTitle.Focus();
                 return;
             }

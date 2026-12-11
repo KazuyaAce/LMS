@@ -36,6 +36,7 @@ CREATE TABLE TBL_Records (
     Due_Date     DATE,                              -- deadline
     Return_Date  DATE NULL,                         -- day it actually came back (empty until returned)
     Is_Lost      BIT NOT NULL DEFAULT 0,            -- 1 = reported lost (kept for history)
+    Lost_Date    DATE NULL,                         -- day it was reported lost
     Return_Notes NVARCHAR(500) NULL                 -- how a lost book was returned
 );
 GO

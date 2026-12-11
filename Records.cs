@@ -4,7 +4,9 @@ using System.ComponentModel;
 using System.Data;
 using System.Data.SqlClient;
 using System.Drawing;
+using System.IO;
 using System.Linq;
+using System.Runtime.InteropServices;
 using System.Text;
 using System.Threading.Tasks;
 using System.Windows.Forms;
@@ -13,11 +15,17 @@ namespace LMS
 {
     public partial class formRecords : Form
     {
+        private const int EM_SETCUEBANNER = 0x1501;
+
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+        private static extern IntPtr SendMessage(IntPtr hWnd, int msg, IntPtr wParam, string lParam);
+
         string connectionString = Db.ConnectionString;
         SqlConnection con;
         SqlCommand cmd;
         private bool _suppressFilter = false;
         private formMainLibary _mainForm;
+        private Font _statusBoldFont;
 
         private void resetButtons()
         {
@@ -26,37 +34,29 @@ namespace LMS
             btnUserDetails.Enabled = false;
         }
 
-        private string GetFilterWhereClause()
+        private string GetFilterCondition()
         {
             string selected = cmbFilter.SelectedItem != null ? cmbFilter.SelectedItem.ToString() : "-All Records-";
             switch (selected)
             {
-                case "On-going":
-                    return " WHERE r.Return_Date IS NULL";
+                case "Ongoing":
+                    return "r.Return_Date IS NULL AND ISNULL(r.Is_Lost, 0) = 0 AND c.Status <> 'Lost' AND (r.Due_Date IS NULL OR r.Due_Date >= CAST(GETDATE() AS DATE))";
                 case "Completed":
-                    return " WHERE r.Return_Date IS NOT NULL";
-                case "Borrowed":
-                    return " WHERE r.Return_Date IS NULL AND ISNULL(r.Is_Lost, 0) = 0 AND c.Status <> 'Lost' AND (r.Due_Date IS NULL OR r.Due_Date >= CAST(GETDATE() AS DATE))";
+                    return "r.Return_Date IS NOT NULL";
                 case "Overdue":
-                    return " WHERE r.Return_Date IS NULL AND ISNULL(r.Is_Lost, 0) = 0 AND c.Status <> 'Lost' AND r.Due_Date < CAST(GETDATE() AS DATE)";
+                    return "r.Return_Date IS NULL AND ISNULL(r.Is_Lost, 0) = 0 AND c.Status <> 'Lost' AND r.Due_Date < CAST(GETDATE() AS DATE)";
                 case "Lost":
-                    return " WHERE r.Return_Date IS NULL AND (ISNULL(r.Is_Lost, 0) = 1 OR c.Status = 'Lost')";
-                case "Returned":
-                    return " WHERE r.Return_Date IS NOT NULL AND ISNULL(r.Is_Lost, 0) = 0";
-                case "Lost (Returned)":
-                    return " WHERE r.Return_Date IS NOT NULL AND ISNULL(r.Is_Lost, 0) = 1";
+                    return "r.Return_Date IS NULL AND (ISNULL(r.Is_Lost, 0) = 1 OR c.Status = 'Lost')";
+                case "Lost (5+ Days)":
+                    return "r.Return_Date IS NULL AND (ISNULL(r.Is_Lost, 0) = 1 OR c.Status = 'Lost') AND r.Lost_Date IS NOT NULL AND DATEDIFF(DAY, r.Lost_Date, CAST(GETDATE() AS DATE)) >= 5";
                 default:
-                    return "";
+                    return null;
             }
         }
 
-        private void LoadTransactionRecords()
+        private static string BuildRecordsQuery(string whereClause)
         {
-            try
-            {
-                con.Open();
-
-                string query = @"SELECT 
+            return @"SELECT 
                             u.Student_ID, 
                             (u.LastName + ', ' + u.FirstName) AS [Borrower Name], 
                             r.Record_ID,
@@ -64,6 +64,7 @@ namespace LMS
                             r.Borrow_Date AS [Borrow Date], 
                             r.Due_Date AS [Due Date], 
                             r.Return_Date AS [Return Date],
+                            r.Lost_Date,
                             CASE
                                 WHEN r.Return_Date IS NOT NULL AND r.Is_Lost = 1 THEN 'Lost (Returned)'
                                 WHEN r.Return_Date IS NOT NULL THEN 'Returned'
@@ -77,12 +78,39 @@ namespace LMS
                          INNER JOIN TBL_Users u ON r.User_ID = u.User_ID
                          INNER JOIN TBL_Book_Copies c ON r.Copy_ID = c.Copy_ID
                          INNER JOIN TBL_Books b ON c.Book_ID = b.Book_ID"
-                         + GetFilterWhereClause() +
+                         + (string.IsNullOrEmpty(whereClause) ? "" : " WHERE " + whereClause) +
                          @" ORDER BY CASE WHEN r.Return_Date IS NULL THEN 0 ELSE 1 END,
                                   r.Borrow_Date DESC, r.Record_ID DESC";
+        }
 
-                cmd.CommandText = query;
+        private void LoadTransactionRecords()
+        {
+            try
+            {
+                con.Open();
+
+                List<string> conditions = new List<string>();
+                string filterCond = GetFilterCondition();
+                if (!string.IsNullOrEmpty(filterCond)) conditions.Add(filterCond);
+
+                string search = txtSearchUser.Text.Trim();
+                bool hasSearch = !string.IsNullOrEmpty(search);
+                if (hasSearch)
+                {
+                    conditions.Add(@"(u.Student_ID LIKE @Search
+                        OR u.FirstName LIKE @Search
+                        OR u.LastName LIKE @Search
+                        OR (u.LastName + ', ' + u.FirstName) LIKE @Search
+                        OR (u.FirstName + ' ' + u.LastName) LIKE @Search)");
+                }
+
+                string whereClause = conditions.Count > 0 ? string.Join(" AND ", conditions) : null;
+                cmd.CommandText = BuildRecordsQuery(whereClause);
                 cmd.Parameters.Clear();
+                if (hasSearch)
+                {
+                    cmd.Parameters.AddWithValue("@Search", "%" + search + "%");
+                }
 
                 SqlDataAdapter da = new SqlDataAdapter(cmd);
                 DataTable dt = new DataTable();
@@ -111,6 +139,7 @@ namespace LMS
 
                 // Hide the internal columns and shorten the long header
                 dgvRecords.Columns["Record_ID"].Visible = false;
+                dgvRecords.Columns["Lost_Date"].Visible = false;
                 dgvRecords.Columns["Return_Notes"].Visible = false;   // shown in Details & tooltip
                 dgvRecords.Columns["ContactNumber"].Visible = false;  // shown in Details
                 dgvRecords.Columns["Student_ID"].HeaderText = "ID";
@@ -146,20 +175,33 @@ namespace LMS
             cmbFilter.Items.AddRange(new object[]
             {
                 "-All Records-",
-                "On-going",
-                "Completed"
+                "Ongoing",
+                "Completed",
+                "Overdue",
+                "Lost",
+                "Lost (5+ Days)"
             });
             cmbFilter.DropDownStyle = ComboBoxStyle.DropDownList;
             cmbFilter.SelectedIndex = 0;
             _suppressFilter = false;
             cmbFilter.SelectedIndexChanged += cmbFilter_SelectedIndexChanged;
+            txtSearchUser.TextChanged += txtSearchUser_TextChanged;
 
             dgvRecords.MultiSelect = false;
             dgvRecords.AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill;
+            dgvRecords.CellFormatting += dgvRecords_CellFormatting;
             dgvRecords.CellToolTipTextNeeded += dgvRecords_CellToolTipTextNeeded;
             dgvRecords.SelectionChanged += dgvRecords_SelectionChanged;
             dgvRecords.CellDoubleClick += dgvRecords_CellDoubleClick;
             this.Resize += (s, e) => LayoutFill();
+            this.FormClosed += (s, e) =>
+            {
+                if (_statusBoldFont != null)
+                {
+                    _statusBoldFont.Dispose();
+                    _statusBoldFont = null;
+                }
+            };
 
             con = new SqlConnection(connectionString);
             cmd = new SqlCommand();
@@ -172,18 +214,26 @@ namespace LMS
         {
             int W = ClientSize.Width, H = ClientSize.Height;
             if (W <= 0 || H <= 0) return;
-            const int pad = 24, gap = 16, bw = 135, bh = 48;
+            const int pad = 24, gap = 12, bh = 48;
 
-            cmbFilter.Location = new Point(pad, 14);
+            const int filterW = 175;
+            int filterLeft = Math.Max(pad + 140, W - pad - filterW);
+            cmbFilter.SetBounds(filterLeft, 13, filterW, cmbFilter.Height);
 
-            // buttons in one row along the bottom: Returned, Lost Book on the left, Details on the right
+            int searchW = Math.Max(130, filterLeft - 10 - pad);
+            txtSearchUser.SetBounds(pad, 13, searchW, 24);
+
+            // buttons in one row along the bottom: Returned, Lost Book, Backup, Clear Completed, Details
+            int bw = Math.Min(132, Math.Max(85, (W - 2 * pad - 4 * gap) / 5));
             int btnTop = H - pad - bh;
             btnReturned.SetBounds(pad, btnTop, bw, bh);
-            btnLostBook.SetBounds(pad + bw + gap, btnTop, bw, bh);
+            btnLostBook.SetBounds(btnReturned.Right + gap, btnTop, bw, bh);
+            btnBackup.SetBounds(btnLostBook.Right + gap, btnTop, bw, bh);
+            btnClearCompleted.SetBounds(btnBackup.Right + gap, btnTop, bw, bh);
             btnUserDetails.SetBounds(W - pad - bw, btnTop, bw, bh);
 
             // grid takes everything between filter and buttons
-            int gridTop = cmbFilter.Bottom + 10;
+            int gridTop = Math.Max(cmbFilter.Bottom, txtSearchUser.Bottom) + 10;
             dgvRecords.SetBounds(pad, gridTop, W - 2 * pad, Math.Max(80, btnTop - 12 - gridTop));
             RoundButton.roundbutton(this);
         }
@@ -191,6 +241,10 @@ namespace LMS
         private void formRecords_Load(object sender, EventArgs e)
         {
             LayoutFill();
+            if (txtSearchUser.IsHandleCreated)
+            {
+                SendMessage(txtSearchUser.Handle, EM_SETCUEBANNER, (IntPtr)1, "Search borrower name or ID...");
+            }
             LoadTransactionRecords();
             UpdateActionButtons();
         }
@@ -198,6 +252,12 @@ namespace LMS
         private void cmbFilter_SelectedIndexChanged(object sender, EventArgs e)
         {
             if (_suppressFilter) return;
+            LoadTransactionRecords();
+            UpdateActionButtons();
+        }
+
+        private void txtSearchUser_TextChanged(object sender, EventArgs e)
+        {
             LoadTransactionRecords();
             UpdateActionButtons();
         }
@@ -211,14 +271,93 @@ namespace LMS
         {
         }
 
-        // Hovering a returned-lost-book row shows what the librarian wrote about how it came back
+        private static void GetStatusPalette(string status, out Color back, out Color fore, out Color selBack)
+        {
+            switch (status)
+            {
+                case "Returned":
+                case "Lost (Returned)":
+                    back = Color.FromArgb(232, 243, 235);
+                    fore = Color.FromArgb(35, 75, 55);
+                    selBack = Color.FromArgb(204, 224, 210);
+                    return;
+                case "Lost":
+                    back = Color.FromArgb(249, 228, 228);
+                    fore = Color.FromArgb(145, 38, 38);
+                    selBack = Color.FromArgb(238, 200, 200);
+                    return;
+                case "Overdue":
+                    back = Color.FromArgb(253, 240, 218);
+                    fore = Color.FromArgb(168, 92, 12);
+                    selBack = Color.FromArgb(242, 220, 185);
+                    return;
+                case "Borrowed":
+                    back = Color.FromArgb(232, 241, 250);
+                    fore = Color.FromArgb(32, 82, 132);
+                    selBack = Color.FromArgb(204, 222, 242);
+                    return;
+                default:
+                    back = Color.White;
+                    fore = Color.FromArgb(43, 38, 32);
+                    selBack = Color.FromArgb(220, 230, 223);
+                    return;
+            }
+        }
+
+        private void dgvRecords_CellFormatting(object sender, DataGridViewCellFormattingEventArgs e)
+        {
+            if (e.RowIndex < 0 || e.RowIndex >= dgvRecords.Rows.Count) return;
+
+            string status = StatusOf(dgvRecords.Rows[e.RowIndex]);
+            Color back, fore, selBack;
+            GetStatusPalette(status, out back, out fore, out selBack);
+
+            e.CellStyle.BackColor = back;
+            e.CellStyle.SelectionBackColor = selBack;
+            e.CellStyle.SelectionForeColor = fore;
+
+            if (dgvRecords.Columns[e.ColumnIndex].Name == "Status")
+            {
+                e.CellStyle.ForeColor = fore;
+                if (_statusBoldFont == null)
+                {
+                    Font baseFont = e.CellStyle.Font ?? dgvRecords.DefaultCellStyle.Font ?? this.Font;
+                    _statusBoldFont = new Font(baseFont, FontStyle.Bold);
+                }
+                e.CellStyle.Font = _statusBoldFont;
+            }
+            else
+            {
+                e.CellStyle.ForeColor = Color.FromArgb(43, 38, 32);
+            }
+        }
+
+        // Hovering a returned-lost-book or lost-book row shows details & lost duration
         private void dgvRecords_CellToolTipTextNeeded(object sender, DataGridViewCellToolTipTextNeededEventArgs e)
         {
             if (e.RowIndex < 0) return;
-            object notes = dgvRecords.Rows[e.RowIndex].Cells["Return_Notes"].Value;
+            DataGridViewRow row = dgvRecords.Rows[e.RowIndex];
+            List<string> lines = new List<string>();
+
+            if (StatusOf(row) == "Lost" && dgvRecords.Columns.Contains("Lost_Date"))
+            {
+                DateTime? lostDate = AsNullableDate(row.Cells["Lost_Date"].Value);
+                if (lostDate.HasValue)
+                {
+                    int days = Math.Max(0, (DateTime.Today - lostDate.Value.Date).Days);
+                    lines.Add("Lost since: " + lostDate.Value.ToString("dd/MM/yy") + " (" + days + " day(s))");
+                }
+            }
+
+            object notes = row.Cells["Return_Notes"].Value;
             if (notes != null && notes != DBNull.Value && notes.ToString() != "")
             {
-                e.ToolTipText = "Return details: " + notes.ToString();
+                lines.Add("Return details: " + notes.ToString());
+            }
+
+            if (lines.Count > 0)
+            {
+                e.ToolTipText = string.Join("\n", lines);
             }
         }
 
@@ -266,10 +405,9 @@ namespace LMS
             return new List<DataGridViewRow>();
         }
 
-        private void ToggleSelectCell(int rowIndex, int columnIndex)
+        private void ToggleSelectCell(int rowIndex)
         {
             if (rowIndex < 0 || !dgvRecords.Columns.Contains("DataSelect")) return;
-            if (columnIndex != dgvRecords.Columns["DataSelect"].Index) return;
 
             DataGridViewCell cell = dgvRecords.Rows[rowIndex].Cells["DataSelect"];
             bool current = cell.Value != null && cell.Value != DBNull.Value && Convert.ToBoolean(cell.Value);
@@ -483,7 +621,10 @@ namespace LMS
                         {
                             // flag the record itself (its due date and borrower history stay as they were)
                             using (SqlCommand recCmd = new SqlCommand(
-                                "UPDATE TBL_Records SET Is_Lost = 1 WHERE Record_ID = @RID AND Return_Date IS NULL", con, tran))
+                                @"UPDATE TBL_Records
+                                  SET Is_Lost = 1,
+                                      Lost_Date = ISNULL(Lost_Date, CAST(GETDATE() AS DATE))
+                                  WHERE Record_ID = @RID AND Return_Date IS NULL", con, tran))
                             {
                                 recCmd.Parameters.AddWithValue("@RID", recordId);
                                 recCmd.ExecuteNonQuery();
@@ -559,6 +700,158 @@ namespace LMS
             }
         }
 
+        private bool SaveBackupDialog(DataTable table, string defaultFilePrefix, string subtitle)
+        {
+            using (SaveFileDialog sfd = new SaveFileDialog())
+            {
+                sfd.Title = "Save Records Backup";
+                sfd.Filter = "Excel Workbook (*.xlsx)|*.xlsx|PDF Document (*.pdf)|*.pdf";
+                sfd.DefaultExt = "xlsx";
+                sfd.AddExtension = true;
+                sfd.FileName = defaultFilePrefix + "_" + DateTime.Now.ToString("yyyyMMdd_HHmm");
+
+                if (sfd.ShowDialog() != DialogResult.OK) return false;
+
+                string ext = Path.GetExtension(sfd.FileName);
+                if (string.Equals(ext, ".pdf", StringComparison.OrdinalIgnoreCase))
+                {
+                    RecordsExporter.ExportToPdf(sfd.FileName, table, subtitle);
+                }
+                else
+                {
+                    RecordsExporter.ExportToExcel(sfd.FileName, table, subtitle);
+                }
+
+                MessageBox.Show("Backup saved successfully to:\n" + sfd.FileName, "Backup Created",
+                                MessageBoxButtons.OK, MessageBoxIcon.Information);
+                return true;
+            }
+        }
+
+        private void btnBackup_Click(object sender, EventArgs e)
+        {
+            DataTable dt = dgvRecords.DataSource as DataTable;
+            if (dt == null || dt.Rows.Count == 0)
+            {
+                MessageBox.Show("There are no records in the current view to back up.", "No Records",
+                                MessageBoxButtons.OK, MessageBoxIcon.Information);
+                return;
+            }
+
+            string filterLabel = cmbFilter.SelectedItem != null ? cmbFilter.SelectedItem.ToString() : "-All Records-";
+            string search = txtSearchUser.Text.Trim();
+            string subtitle = "Filter: " + filterLabel + (string.IsNullOrEmpty(search) ? "" : " | Search: " + search);
+
+            try
+            {
+                SaveBackupDialog(dt, "LibraryRecords_Backup", subtitle);
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show("Could not create backup:\n" + ex.Message, "Backup Error",
+                                MessageBoxButtons.OK, MessageBoxIcon.Error);
+            }
+        }
+
+        private DataTable FetchCompletedRecords()
+        {
+            DataTable dt = new DataTable();
+            try
+            {
+                con.Open();
+                using (SqlCommand qCmd = new SqlCommand(BuildRecordsQuery("r.Return_Date IS NOT NULL"), con))
+                using (SqlDataAdapter da = new SqlDataAdapter(qCmd))
+                {
+                    da.Fill(dt);
+                }
+            }
+            finally
+            {
+                if (con.State != ConnectionState.Closed) con.Close();
+            }
+            return dt;
+        }
+
+        private void btnClearCompleted_Click(object sender, EventArgs e)
+        {
+            DataTable completedTable;
+            try
+            {
+                completedTable = FetchCompletedRecords();
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show("Could not check completed records:\n" + ex.Message, "Error",
+                                MessageBoxButtons.OK, MessageBoxIcon.Error);
+                return;
+            }
+
+            int count = completedTable.Rows.Count;
+            if (count == 0)
+            {
+                MessageBox.Show("There are no completed records to clear.\n(Active borrowed, overdue, and lost records are always kept.)",
+                                "Nothing to Clear", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                return;
+            }
+
+            DialogResult choice = MessageBox.Show(
+                "This will permanently clear " + count + " completed record(s).\n" +
+                "(Active Borrowed, Overdue, and Lost records will NOT be removed.)\n\n" +
+                "Would you like to create a backup (.xlsx or .pdf) before clearing?\n\n" +
+                "Yes = Save Backup & Clear\n" +
+                "No = Clear Without Backup\n" +
+                "Cancel = Do Nothing",
+                "Backup & Clear Completed Records",
+                MessageBoxButtons.YesNoCancel,
+                MessageBoxIcon.Question);
+
+            if (choice == DialogResult.Cancel) return;
+
+            if (choice == DialogResult.Yes)
+            {
+                try
+                {
+                    if (!SaveBackupDialog(completedTable, "LibraryRecords_Completed_Backup", "Completed Records Backup"))
+                    {
+                        return; // user cancelled save dialog -> do not clear
+                    }
+                }
+                catch (Exception ex)
+                {
+                    MessageBox.Show("Backup failed, so no records were cleared:\n" + ex.Message, "Backup Error",
+                                    MessageBoxButtons.OK, MessageBoxIcon.Error);
+                    return;
+                }
+            }
+
+            try
+            {
+                con.Open();
+                int deleted;
+                using (SqlTransaction tran = con.BeginTransaction())
+                using (SqlCommand delCmd = new SqlCommand("DELETE FROM TBL_Records WHERE Return_Date IS NOT NULL", con, tran))
+                {
+                    deleted = delCmd.ExecuteNonQuery();
+                    tran.Commit();
+                }
+
+                MessageBox.Show(deleted + " completed record(s) cleared.", "Records Cleared",
+                                MessageBoxButtons.OK, MessageBoxIcon.Information);
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show("Could not clear completed records:\n" + ex.Message, "Error",
+                                MessageBoxButtons.OK, MessageBoxIcon.Error);
+            }
+            finally
+            {
+                if (con.State != ConnectionState.Closed) con.Close();
+            }
+
+            LoadTransactionRecords();
+            UpdateActionButtons();
+        }
+
         private static DateTime? AsNullableDate(object value)
         {
             if (value == null || value == DBNull.Value) return null;
@@ -567,6 +860,7 @@ namespace LMS
 
         private void UpdateActionButtons()
         {
+            btnBackup.Enabled = dgvRecords.Rows.Count > 0;
             List<DataGridViewRow> checkedRows = GetCheckedRows();
             List<DataGridViewRow> targets = GetTargetRows();
 
@@ -590,14 +884,14 @@ namespace LMS
         private void dgvRecords_CellClick(object sender, DataGridViewCellEventArgs e)
         {
             if (e.RowIndex < 0) return;   // clicked a column header
-            ToggleSelectCell(e.RowIndex, e.ColumnIndex);
+            ToggleSelectCell(e.RowIndex);
             UpdateActionButtons();
         }
 
         private void dgvRecords_CellDoubleClick(object sender, DataGridViewCellEventArgs e)
         {
             if (e.RowIndex < 0) return;
-            ToggleSelectCell(e.RowIndex, e.ColumnIndex);
+            ToggleSelectCell(e.RowIndex);
             UpdateActionButtons();
         }
     }
