@@ -364,21 +364,10 @@ namespace LMS
             return checkedRows;
         }
 
-        private List<DataGridViewRow> GetTargetRows()
-        {
-            List<DataGridViewRow> checkedRows = GetCheckedRows();
-            if (checkedRows.Count > 0) return checkedRows;
-
-            if (dgvRecords.CurrentRow != null && dgvRecords.SelectedRows.Count > 0)
-            {
-                return new List<DataGridViewRow> { dgvRecords.CurrentRow };
-            }
-            return new List<DataGridViewRow>();
-        }
-
-        private void ToggleSelectCell(int rowIndex)
+        private void ToggleSelectCell(int rowIndex, int columnIndex)
         {
             if (rowIndex < 0 || !dgvRecords.Columns.Contains("DataSelect")) return;
+            if (columnIndex != dgvRecords.Columns["DataSelect"].Index) return;
 
             DataGridViewCell cell = dgvRecords.Rows[rowIndex].Cells["DataSelect"];
             bool current = cell.Value != null && cell.Value != DBNull.Value && Convert.ToBoolean(cell.Value);
@@ -389,10 +378,10 @@ namespace LMS
         // If any selected book had been lost, the librarian types how it was returned first.
         private void btnReturned_Click(object sender, EventArgs e)
         {
-            List<DataGridViewRow> targets = GetTargetRows();
+            List<DataGridViewRow> targets = GetCheckedRows();
             if (targets.Count == 0)
             {
-                MessageBox.Show("Please select at least one record from the list first.", "Selection Required");
+                MessageBox.Show("Please check at least one record from the list first.", "Selection Required");
                 return;
             }
 
@@ -530,10 +519,10 @@ namespace LMS
         // The record is kept and flagged Is_Lost, so it can become "Lost (Returned)".
         private void btnLostBook_Click(object sender, EventArgs e)
         {
-            List<DataGridViewRow> targets = GetTargetRows();
+            List<DataGridViewRow> targets = GetCheckedRows();
             if (targets.Count == 0)
             {
-                MessageBox.Show("Please select at least one record from the list first.", "Selection Required");
+                MessageBox.Show("Please check at least one record from the list first.", "Selection Required");
                 return;
             }
 
@@ -833,18 +822,11 @@ namespace LMS
         {
             btnBackup.Enabled = dgvRecords.Rows.Count > 0;
             List<DataGridViewRow> checkedRows = GetCheckedRows();
-            List<DataGridViewRow> targets = GetTargetRows();
+            bool hasRowHighlight = dgvRecords.CurrentRow != null && dgvRecords.SelectedRows.Count == 1;
 
-            if (targets.Count == 0)
-            {
-                resetButtons();
-                return;
-            }
-
-            btnReturned.Enabled = targets.Any(r => IsReturnable(StatusOf(r)));
-            btnLostBook.Enabled = targets.Any(r => IsActiveBorrow(StatusOf(r)));
-            btnUserDetails.Enabled = checkedRows.Count == 1
-                || (checkedRows.Count == 0 && dgvRecords.CurrentRow != null && dgvRecords.SelectedRows.Count == 1);
+            btnReturned.Enabled = checkedRows.Any(r => IsReturnable(StatusOf(r)));
+            btnLostBook.Enabled = checkedRows.Any(r => IsActiveBorrow(StatusOf(r)));
+            btnUserDetails.Enabled = checkedRows.Count == 1 || (checkedRows.Count == 0 && hasRowHighlight);
         }
 
         private void dgvRecords_SelectionChanged(object sender, EventArgs e)
@@ -855,14 +837,14 @@ namespace LMS
         private void dgvRecords_CellClick(object sender, DataGridViewCellEventArgs e)
         {
             if (e.RowIndex < 0) return;   // clicked a column header
-            ToggleSelectCell(e.RowIndex);
+            ToggleSelectCell(e.RowIndex, e.ColumnIndex);
             UpdateActionButtons();
         }
 
         private void dgvRecords_CellDoubleClick(object sender, DataGridViewCellEventArgs e)
         {
             if (e.RowIndex < 0) return;
-            ToggleSelectCell(e.RowIndex);
+            ToggleSelectCell(e.RowIndex, e.ColumnIndex);
             UpdateActionButtons();
         }
     }

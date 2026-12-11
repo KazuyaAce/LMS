@@ -32,10 +32,10 @@
             System.Windows.Forms.DataGridViewCellStyle dataGridViewCellStyle2 = new System.Windows.Forms.DataGridViewCellStyle();
             System.Windows.Forms.DataGridViewCellStyle dataGridViewCellStyle3 = new System.Windows.Forms.DataGridViewCellStyle();
             this.dgvRecords = new System.Windows.Forms.DataGridView();
+            this.DataSelect = new System.Windows.Forms.DataGridViewCheckBoxColumn();
             this.btnReturned = new System.Windows.Forms.Button();
             this.btnLostBook = new System.Windows.Forms.Button();
             this.btnUserDetails = new System.Windows.Forms.Button();
-            this.DataSelect = new System.Windows.Forms.DataGridViewCheckBoxColumn();
             this.cmbFilter = new System.Windows.Forms.ComboBox();
             this.txtSearchUser = new System.Windows.Forms.TextBox();
             this.btnBackup = new System.Windows.Forms.Button();
@@ -47,6 +47,7 @@
             // 
             this.dgvRecords.AllowUserToAddRows = false;
             this.dgvRecords.AllowUserToDeleteRows = false;
+            this.dgvRecords.AllowUserToResizeRows = false;
             dataGridViewCellStyle1.BackColor = System.Drawing.Color.FromArgb(((int)(((byte)(251)))), ((int)(((byte)(249)))), ((int)(((byte)(244)))));
             dataGridViewCellStyle1.ForeColor = System.Drawing.Color.FromArgb(((int)(((byte)(43)))), ((int)(((byte)(38)))), ((int)(((byte)(32)))));
             dataGridViewCellStyle1.SelectionBackColor = System.Drawing.Color.FromArgb(((int)(((byte)(220)))), ((int)(((byte)(230)))), ((int)(((byte)(223)))));
@@ -86,6 +87,12 @@
             this.dgvRecords.TabIndex = 0;
             this.dgvRecords.CellClick += new System.Windows.Forms.DataGridViewCellEventHandler(this.dgvRecords_CellClick);
             this.dgvRecords.CellContentClick += new System.Windows.Forms.DataGridViewCellEventHandler(this.dgvRecords_CellContentClick);
+            // 
+            // DataSelect
+            // 
+            this.DataSelect.HeaderText = "Select";
+            this.DataSelect.Name = "DataSelect";
+            this.DataSelect.ReadOnly = true;
             // 
             // btnReturned
             // 
@@ -143,12 +150,6 @@
             this.btnUserDetails.Text = "Details";
             this.btnUserDetails.UseVisualStyleBackColor = false;
             this.btnUserDetails.Click += new System.EventHandler(this.btnUserDetails_Click);
-            // 
-            // DataSelect
-            // 
-            this.DataSelect.HeaderText = "Select";
-            this.DataSelect.Name = "DataSelect";
-            this.DataSelect.ReadOnly = true;
             // 
             // cmbFilter
             // 
@@ -230,6 +231,7 @@
             this.Load += new System.EventHandler(this.formRecords_Load);
             ((System.ComponentModel.ISupportInitialize)(this.dgvRecords)).EndInit();
             this.ResumeLayout(false);
+            this.PerformLayout();
 
         }
 
