@@ -5,8 +5,8 @@ using System.Windows.Forms;
 namespace LMS
 {
     /// <summary>
-    /// Small popup shown when a LOST book is returned.
-    /// The librarian types how it came back (found, replaced, paid for...) and presses Submit.
+    /// Small popup shown when a LOST or OVERDUE book is returned.
+    /// The librarian types how it came back and presses Submit.
     /// </summary>
     internal class ReturnDetailsForm : Form
     {
@@ -18,9 +18,10 @@ namespace LMS
             get { return txtDetails.Text.Trim(); }
         }
 
-        public ReturnDetailsForm(string bookTitle, string borrowerName = null)
+        public ReturnDetailsForm(string bookTitle, string borrowerName = null, string status = "Lost")
         {
-            Text = "Lost Book Returned";
+            bool isOverdue = string.Equals(status, "Overdue", StringComparison.OrdinalIgnoreCase);
+            Text = isOverdue ? "Overdue Book Returned" : "Lost Book Returned";
             FormBorderStyle = FormBorderStyle.FixedDialog;
             StartPosition = FormStartPosition.CenterScreen;
             MaximizeBox = false;
@@ -46,7 +47,9 @@ namespace LMS
             lbl.MaximumSize = new Size(440, 0);
             lbl.Margin = new Padding(0, 0, 0, 10);
             string borrowerNote = string.IsNullOrWhiteSpace(borrowerName) ? "" : " (borrowed by " + borrowerName + ")";
-            lbl.Text = "\"" + bookTitle + "\"" + borrowerNote + " was marked as lost.\r\nHow was it returned? (for example: found it, replaced it, paid for it)";
+            lbl.Text = isOverdue
+                ? "\"" + bookTitle + "\"" + borrowerNote + " is overdue.\r\nHow was it returned? (for example: returned late, fine paid, or condition)"
+                : "\"" + bookTitle + "\"" + borrowerNote + " was marked as lost.\r\nHow was it returned? (for example: found it, replaced it, paid for it)";
 
             txtDetails = new TextBox();
             txtDetails.Multiline = true;

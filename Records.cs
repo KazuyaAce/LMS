@@ -375,7 +375,7 @@ namespace LMS
         }
 
         // The record is KEPT: we only stamp today's date in Return_Date and free the copy.
-        // If any selected book had been lost, the librarian types how it was returned first.
+        // If any selected book had been lost or is overdue, the librarian types how it was returned first.
         private void btnReturned_Click(object sender, EventArgs e)
         {
             List<DataGridViewRow> targets = GetCheckedRows();
@@ -395,21 +395,22 @@ namespace LMS
                 return;
             }
 
-            // Collect return details for any lost books BEFORE modifying the database
-            Dictionary<int, string> lostReturnNotes = new Dictionary<int, string>();
+            // Collect return details for any lost or overdue books BEFORE modifying the database
+            Dictionary<int, string> returnNotes = new Dictionary<int, string>();
             bool isBatch = eligible.Count > 1;
             foreach (DataGridViewRow row in eligible)
             {
-                if (StatusOf(row) == "Lost")
+                string status = StatusOf(row);
+                if (status == "Lost" || status == "Overdue")
                 {
                     int recordId = Convert.ToInt32(row.Cells["Record_ID"].Value);
                     string bookTitle = Convert.ToString(row.Cells["Book Title"].Value);
                     string borrowerName = Convert.ToString(row.Cells["Borrower Name"].Value);
 
-                    using (ReturnDetailsForm dlg = new ReturnDetailsForm(bookTitle, isBatch ? borrowerName : null))
+                    using (ReturnDetailsForm dlg = new ReturnDetailsForm(bookTitle, isBatch ? borrowerName : null, status))
                     {
                         if (dlg.ShowDialog() != DialogResult.OK) return;   // cancelled - change nothing
-                        lostReturnNotes[recordId] = dlg.Details;
+                        returnNotes[recordId] = dlg.Details;
                     }
                 }
             }
@@ -438,7 +439,7 @@ namespace LMS
                     {
                         int recordId = Convert.ToInt32(row.Cells["Record_ID"].Value);
                         bool wasLost = (StatusOf(row) == "Lost");
-                        string details = wasLost && lostReturnNotes.ContainsKey(recordId) ? lostReturnNotes[recordId] : null;
+                        string details = returnNotes.ContainsKey(recordId) ? returnNotes[recordId] : null;
 
                         object result;
                         using (SqlCommand getCmd = new SqlCommand(
@@ -490,9 +491,12 @@ namespace LMS
                 }
                 else if (eligible.Count == 1 && skippedCount == 0)
                 {
-                    MessageBox.Show(lostReturnedCount > 0
+                    string successMsg = lostReturnedCount > 0
                         ? "Lost book returned. The details were saved on its record."
-                        : "Book returned successfully!", "Success");
+                        : (returnNotes.Count > 0
+                            ? "Overdue book returned. The details were saved on its record."
+                            : "Book returned successfully!");
+                    MessageBox.Show(successMsg, "Success");
                 }
                 else
                 {
