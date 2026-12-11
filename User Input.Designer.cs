@@ -111,9 +111,8 @@
             // 
             // cmbUserName
             // 
-            this.cmbUserName.AutoCompleteMode = System.Windows.Forms.AutoCompleteMode.None;
-            this.cmbUserName.AutoCompleteSource = System.Windows.Forms.AutoCompleteSource.None;
             this.cmbUserName.BackColor = System.Drawing.Color.White;
+            this.cmbUserName.DropDownStyle = System.Windows.Forms.ComboBoxStyle.DropDownList;
             this.cmbUserName.FlatStyle = System.Windows.Forms.FlatStyle.Flat;
             this.cmbUserName.ForeColor = System.Drawing.Color.FromArgb(((int)(((byte)(43)))), ((int)(((byte)(38)))), ((int)(((byte)(32)))));
             this.cmbUserName.FormattingEnabled = true;
@@ -131,7 +130,7 @@
             this.lblBorrowerID.Location = new System.Drawing.Point(23, 100);
             this.lblBorrowerID.Margin = new System.Windows.Forms.Padding(6, 0, 6, 0);
             this.lblBorrowerID.Name = "lblBorrowerID";
-            this.lblBorrowerID.Size = new System.Drawing.Size(96, 20);
+            this.lblBorrowerID.Size = new System.Drawing.Size(92, 20);
             this.lblBorrowerID.TabIndex = 9;
             this.lblBorrowerID.Text = "Borrower ID:";
             // 

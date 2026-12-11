@@ -103,8 +103,20 @@ namespace LMS
             // Columns share the grid's full width (weights = relative widths)
             dgvBookList.MultiSelect = false;
             dgvBookList.AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill;
+            dgvBookList.CellClick += dgvBookList_CellClick;
+            dgvBookList.CellDoubleClick += dgvBookList_CellDoubleClick;
+            dgvBookList.Sorted += (s, ev) => UpdateActionButtons();
             dgvBookList.DataBindingComplete += (s, ev) =>
             {
+                if (dgvBookList.Columns.Contains("Selection"))
+                {
+                    DataGridViewColumn selCol = dgvBookList.Columns["Selection"];
+                    selCol.DisplayIndex = 0;
+                    selCol.AutoSizeMode = DataGridViewAutoSizeColumnMode.None;
+                    selCol.Width = 58;
+                    selCol.MinimumWidth = 58;
+                    selCol.Resizable = DataGridViewTriState.False;
+                }
                 if (dgvBookList.Columns.Contains("Title")) dgvBookList.Columns["Title"].FillWeight = 40;
                 if (dgvBookList.Columns.Contains("Author")) dgvBookList.Columns["Author"].FillWeight = 30;
                 if (dgvBookList.Columns.Contains("Category_Name"))
@@ -113,6 +125,7 @@ namespace LMS
                     dgvBookList.Columns["Category_Name"].HeaderText = "Category";
                 }
                 if (dgvBookList.Columns.Contains("Status")) dgvBookList.Columns["Status"].FillWeight = 15;
+                UpdateActionButtons();
             };
             con = new SqlConnection(connectionString);
             cmd = new SqlCommand();
@@ -151,44 +164,104 @@ namespace LMS
             LoadBooks();
         }
 
-        private void btnDetails_Click(object sender, EventArgs e)
+        private static string StatusOf(DataGridViewRow row)
         {
-            if (dgvBookList.CurrentRow != null) 
-            {
-                DataGridViewRow selectedRow = dgvBookList.CurrentRow;
-
-                int bookId = Convert.ToInt32(selectedRow.Cells["Book_ID"].Value);
-                string ISBN = Convert.ToString(selectedRow.Cells["ISBN"].Value);
-                string title = Convert.ToString(selectedRow.Cells["Title"].Value);
-                string author = Convert.ToString(selectedRow.Cells["Author"].Value);
-                string category = Convert.ToString(selectedRow.Cells["Category_Name"].Value);
-                string description = Convert.ToString(selectedRow.Cells["Description"].Value);
-                string status = Convert.ToString(selectedRow.Cells["Status"].Value);
-
-                Details detailWindow = new Details(bookId, ISBN, title, author, category, description, status);
-                detailWindow.ShowDialog();
-            }
-            else
-            {
-                MessageBox.Show("Please select a book to view details.", "No Book Selected", MessageBoxButtons.OK, MessageBoxIcon.Warning);
-            }
+            object v = row.Cells["Status"].Value;
+            return (v == null || v == DBNull.Value) ? null : v.ToString();
         }
-       
 
-        private void dgvBookList_SelectionChanged(object sender, EventArgs e)
+        private List<DataGridViewRow> GetCheckedRows()
         {
-            // CurrentRow is null while the grid is reloading or when a search returns no books
-            if (dgvBookList.CurrentRow == null || dgvBookList.SelectedRows.Count == 0)
+            List<DataGridViewRow> checkedRows = new List<DataGridViewRow>();
+            if (!dgvBookList.Columns.Contains("Selection")) return checkedRows;
+
+            foreach (DataGridViewRow row in dgvBookList.Rows)
             {
-                btnDetails.Enabled = false;
-                btnBorrow.Enabled = false;
+                object val = row.Cells["Selection"].Value;
+                if (val != null && val != DBNull.Value && Convert.ToBoolean(val))
+                {
+                    checkedRows.Add(row);
+                }
+            }
+            return checkedRows;
+        }
+
+        private void ToggleSelectionCell(int rowIndex, int columnIndex)
+        {
+            if (rowIndex < 0 || !dgvBookList.Columns.Contains("Selection")) return;
+            if (columnIndex != dgvBookList.Columns["Selection"].Index) return;
+
+            DataGridViewCell cell = dgvBookList.Rows[rowIndex].Cells["Selection"];
+            bool isChecked = cell.Value != null && cell.Value != DBNull.Value && Convert.ToBoolean(cell.Value);
+
+            if (!isChecked && GetCheckedRows().Count >= 3)
+            {
+                MessageBox.Show("You can only select up to 3 books at a time.",
+                                "Selection Limit Reached", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return;
             }
 
-            btnDetails.Enabled = true;
+            cell.Value = !isChecked;
+            UpdateActionButtons();
+        }
 
-            object status = dgvBookList.CurrentRow.Cells["Status"].Value;
-            btnBorrow.Enabled = status != null && status.ToString() == "Available";
+        private void UpdateActionButtons()
+        {
+            List<DataGridViewRow> checkedRows = GetCheckedRows();
+            bool hasRowHighlight = dgvBookList.CurrentRow != null && dgvBookList.SelectedRows.Count > 0;
+
+            btnDetails.Enabled = checkedRows.Count == 1 || (checkedRows.Count == 0 && hasRowHighlight);
+            btnBorrow.Enabled = checkedRows.Count > 0
+                && checkedRows.Count <= 3
+                && checkedRows.All(r => StatusOf(r) == "Available");
+        }
+
+        private void dgvBookList_CellClick(object sender, DataGridViewCellEventArgs e)
+        {
+            if (e.RowIndex < 0) return;
+            ToggleSelectionCell(e.RowIndex, e.ColumnIndex);
+        }
+
+        private void dgvBookList_CellDoubleClick(object sender, DataGridViewCellEventArgs e)
+        {
+            if (e.RowIndex < 0) return;
+            ToggleSelectionCell(e.RowIndex, e.ColumnIndex);
+        }
+
+        private void btnDetails_Click(object sender, EventArgs e)
+        {
+            List<DataGridViewRow> checkedRows = GetCheckedRows();
+            if (checkedRows.Count > 1)
+            {
+                MessageBox.Show("Please select only one book to view details.", "Multiple Selection", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
+            }
+
+            DataGridViewRow selectedRow = checkedRows.Count == 1
+                ? checkedRows[0]
+                : (dgvBookList.CurrentRow != null && dgvBookList.SelectedRows.Count > 0 ? dgvBookList.CurrentRow : null);
+
+            if (selectedRow == null)
+            {
+                MessageBox.Show("Please select a book to view details.", "No Book Selected", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
+            }
+            int bookId = Convert.ToInt32(selectedRow.Cells["Book_ID"].Value);
+            string ISBN = Convert.ToString(selectedRow.Cells["ISBN"].Value);
+            string title = Convert.ToString(selectedRow.Cells["Title"].Value);
+            string author = Convert.ToString(selectedRow.Cells["Author"].Value);
+            string category = Convert.ToString(selectedRow.Cells["Category_Name"].Value);
+            string description = Convert.ToString(selectedRow.Cells["Description"].Value);
+            string status = Convert.ToString(selectedRow.Cells["Status"].Value);
+
+            Details detailWindow = new Details(bookId, ISBN, title, author, category, description, status);
+            detailWindow.StartPosition = FormStartPosition.CenterParent;    
+            detailWindow.ShowDialog();
+        }
+
+        private void dgvBookList_SelectionChanged(object sender, EventArgs e)
+        {
+            UpdateActionButtons();
         }
 
         private void cmbCategory_SelectedIndexChanged(object sender, EventArgs e)
@@ -221,15 +294,38 @@ namespace LMS
 
         private void btnBorrow_Click(object sender, EventArgs e)
         {
-            if (dgvBookList.CurrentRow != null && dgvBookList.SelectedRows.Count > 0)
+            List<DataGridViewRow> checkedRows = GetCheckedRows();
+            if (checkedRows.Count == 0)
             {
-                DataGridViewRow selectedRow = dgvBookList.CurrentRow;
-                int bookId = Convert.ToInt32(selectedRow.Cells["Book_ID"].Value);
-                string bookTitle = Convert.ToString(selectedRow.Cells["Title"].Value);
-                Form1 form1 = new Form1(bookId, bookTitle);
-                form1.ShowDialog();
-                getbooks();
+                MessageBox.Show("Please check at least one book to borrow.", "No Book Selected", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
             }
+
+            if (checkedRows.Count > 3)
+            {
+                MessageBox.Show("You can only borrow up to 3 books at a time.", "Selection Limit Reached", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
+            }
+
+            if (checkedRows.Any(r => StatusOf(r) != "Available"))
+            {
+                MessageBox.Show("One or more selected books are not available to borrow.", "Unavailable Book", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
+            }
+
+            List<Form1.BorrowBookItem> selectedBooks = checkedRows
+                .Select(r => new Form1.BorrowBookItem(
+                    Convert.ToInt32(r.Cells["Book_ID"].Value),
+                    Convert.ToString(r.Cells["Title"].Value)))
+                .ToList();
+
+            using (Form1 form1 = new Form1(selectedBooks))
+            {
+                form1.StartPosition = FormStartPosition.CenterParent;
+                form1.ShowDialog();
+            }
+            getbooks();
+            UpdateActionButtons();
         }
 
         // -- Pages: Book Maintenance / User Maintenance / Records open INSIDE this window --

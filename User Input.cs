@@ -27,9 +27,21 @@ namespace LMS
             public override string ToString() { return FullName; }
         }
 
+        public sealed class BorrowBookItem
+        {
+            public int BookId { get; }
+            public string Title { get; }
+
+            public BorrowBookItem(int bookId, string title)
+            {
+                BookId = bookId;
+                Title = title;
+            }
+        }
+
         // stops the TextUpdate handler from re-triggering itself while it rebuilds the list
         private bool _filteringUsers = false;
-        private readonly int _bookId;
+        private readonly List<BorrowBookItem> _selectedBooks = new List<BorrowBookItem>();
         private readonly List<UserOption> _allUsers = new List<UserOption>();
 
         private const uint SWP_NOMOVE = 0x0002;
@@ -132,6 +144,11 @@ namespace LMS
             }
         }
         public Form1(int bookId, string bookTitle)
+            : this(new[] { new BorrowBookItem(bookId, bookTitle) })
+        {
+        }
+
+        public Form1(IEnumerable<BorrowBookItem> selectedBooks)
         {
             InitializeComponent();
             Theme.Apply(this);
@@ -139,10 +156,45 @@ namespace LMS
             cmd = new SqlCommand();
             cmd.Connection = con;
 
-            _bookId = bookId;
-            tbxBookSelect.Text = bookTitle;
+            if (selectedBooks != null)
+            {
+                foreach (BorrowBookItem item in selectedBooks)
+                {
+                    if (item != null) _selectedBooks.Add(item);
+                }
+            }
+
+            tbxBookSelect.Enabled = true;
             tbxBookSelect.ReadOnly = true;
+            tbxBookSelect.TabStop = false;
             tbxBorrowerID.ReadOnly = true;
+
+            if (_selectedBooks.Count <= 1)
+            {
+                tbxBookSelect.Text = _selectedBooks.Count == 1 ? _selectedBooks[0].Title : string.Empty;
+            }
+            else
+            {
+                lblBookSelect.Text = "Books Selected:";
+                tbxBookSelect.Multiline = true;
+                tbxBookSelect.ScrollBars = ScrollBars.Vertical;
+                tbxBookSelect.Text = string.Join(Environment.NewLine,
+                    _selectedBooks.Select((b, i) => (i + 1) + ". " + b.Title));
+
+                int targetHeight = Math.Min(90, 12 + _selectedBooks.Count * 20);
+                int extra = Math.Max(0, targetHeight - tbxBookSelect.Height);
+                if (extra > 0)
+                {
+                    tbxBookSelect.Height += extra;
+                    lblFirstName.Top += extra;
+                    cmbUserName.Top += extra;
+                    lblBorrowerID.Top += extra;
+                    tbxBorrowerID.Top += extra;
+                    btnCancel.Top += extra;
+                    btnSubmit.Top += extra;
+                    ClientSize = new Size(ClientSize.Width, ClientSize.Height + extra);
+                }
+            }
 
             // Type-to-search: we filter the list ourselves (matches ANYWHERE in the name).
             // The built-in autocomplete must stay OFF - it fights with our filtering and
@@ -166,6 +218,18 @@ namespace LMS
 
         private void btnSubmit_Click(object sender, EventArgs e)
         {
+            if (_selectedBooks.Count == 0)
+            {
+                MessageBox.Show("No books were selected to borrow.", "Missing Selection", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
+            }
+
+            if (_selectedBooks.Count > 3)
+            {
+                MessageBox.Show("You can only borrow up to 3 books at a time.", "Selection Limit Reached", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
+            }
+
             DateTime borrowDate = DateTime.Now;
             DateTime dueDate = CalculateDueDate(borrowDate, 3);
 
@@ -183,81 +247,110 @@ namespace LMS
             {
                 con.Open();
 
-                // How many books does this user still have? (not returned, not lost)
-                cmd.CommandText = @"SELECT COUNT(*) FROM TBL_Records
-                                    WHERE User_ID = @UID AND Return_Date IS NULL AND Is_Lost = 0";
-                cmd.Parameters.Clear();
-                cmd.Parameters.AddWithValue("@UID", currentUserId);
-                int borrowedCount = Convert.ToInt32(cmd.ExecuteScalar());
-
-                if (borrowedCount >= 3)
-                {
-                    MessageBox.Show("This user has already borrowed the maximum number of books allowed (3).", "Borrowing Limit Reached");
-                    return;
-                }
-
-                // Save the record and mark the copy as borrowed together (both or neither).
+                // Save all selected borrow records and mark their copies as borrowed together.
                 // Return_Date is left empty on purpose: it is filled in when the book comes back.
                 using (SqlTransaction tran = con.BeginTransaction())
                 {
-                    // Has this user already got a copy of this book and not returned it yet?
-                    using (SqlCommand checkDupCmd = new SqlCommand(@"SELECT COUNT(*)
-                                        FROM TBL_Records r
-                                        INNER JOIN TBL_Book_Copies cp ON r.Copy_ID = cp.Copy_ID
-                                        WHERE r.User_ID = @UserID
-                                          AND cp.Book_ID = @BookID
-                                          AND r.Return_Date IS NULL
-                                          AND r.Is_Lost = 0", con, tran))
+                    // Check if the user has already borrowed any of the selected books and not returned it yet
+                    List<string> alreadyBorrowed = new List<string>();
+                    foreach (BorrowBookItem book in _selectedBooks)
                     {
-                        checkDupCmd.Parameters.AddWithValue("@UserID", currentUserId);
-                        checkDupCmd.Parameters.AddWithValue("@BookID", _bookId);
-                        int alreadyBorrowedCount = Convert.ToInt32(checkDupCmd.ExecuteScalar());
-
-                        if (alreadyBorrowedCount > 0)
+                        using (SqlCommand checkDupCmd = new SqlCommand(@"SELECT COUNT(*)
+                                            FROM TBL_Records r
+                                            INNER JOIN TBL_Book_Copies cp ON r.Copy_ID = cp.Copy_ID
+                                            WHERE r.User_ID = @UserID
+                                              AND cp.Book_ID = @BookID
+                                              AND r.Return_Date IS NULL
+                                              AND r.Is_Lost = 0", con, tran))
                         {
-                            tran.Rollback();
-                            MessageBox.Show("This student has already borrowed a copy of this book and hasn't returned it yet.\n\n" +
-                                            "Students are only allowed to borrow 1 copy of the same book at a time.",
-                                            "Borrow Limit Reached", MessageBoxButtons.OK, MessageBoxIcon.Warning);
-                            return;
+                            checkDupCmd.Parameters.AddWithValue("@UserID", currentUserId);
+                            checkDupCmd.Parameters.AddWithValue("@BookID", book.BookId);
+                            if (Convert.ToInt32(checkDupCmd.ExecuteScalar()) > 0)
+                            {
+                                alreadyBorrowed.Add(book.Title);
+                            }
                         }
                     }
 
-                    // Lock and pick an available copy atomically
-                    object copyObj;
-                    using (SqlCommand availCmd = new SqlCommand(
-                        "SELECT TOP 1 Copy_ID FROM TBL_Book_Copies WITH (UPDLOCK, ROWLOCK) WHERE Book_ID = @BookID AND Status = 'Available'",
-                        con, tran))
-                    {
-                        availCmd.Parameters.AddWithValue("@BookID", _bookId);
-                        copyObj = availCmd.ExecuteScalar();
-                    }
-
-                    if (copyObj == null)
+                    if (alreadyBorrowed.Count > 0)
                     {
                         tran.Rollback();
-                        MessageBox.Show("No available copies of this book left to borrow!", "Out of Stock");
+                        string dupMessage = alreadyBorrowed.Count == 1
+                            ? "This user has already borrowed \"" + alreadyBorrowed[0] + "\" and hasn't returned it yet.\n\n" +
+                              "Borrowers are only allowed to borrow 1 copy of the same book at a time."
+                            : "This user has already borrowed these books and hasn't returned them yet:\n- " +
+                              string.Join("\n- ", alreadyBorrowed) +
+                              "\n\nBorrowers are only allowed to borrow 1 copy of the same book at a time.";
+                        MessageBox.Show(dupMessage, "Already Borrowed", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                         return;
                     }
 
-                    int copyId = Convert.ToInt32(copyObj);
-
-                    using (SqlCommand insertCmd = new SqlCommand(
-                        "INSERT INTO TBL_Records (User_ID, Copy_ID, Borrow_Date, Due_Date) VALUES (@UID, @CID, @BDate, @DDate)",
-                        con, tran))
+                    // How many books does this user still have? (not returned, not lost)
+                    int borrowedCount;
+                    using (SqlCommand countCmd = new SqlCommand(
+                        @"SELECT COUNT(*) FROM TBL_Records
+                          WHERE User_ID = @UID AND Return_Date IS NULL AND Is_Lost = 0", con, tran))
                     {
-                        insertCmd.Parameters.AddWithValue("@UID", currentUserId);
-                        insertCmd.Parameters.AddWithValue("@CID", copyId);
-                        insertCmd.Parameters.AddWithValue("@BDate", borrowDate.Date);
-                        insertCmd.Parameters.AddWithValue("@DDate", dueDate.Date);
-                        insertCmd.ExecuteNonQuery();
+                        countCmd.Parameters.AddWithValue("@UID", currentUserId);
+                        borrowedCount = Convert.ToInt32(countCmd.ExecuteScalar());
                     }
 
-                    using (SqlCommand copyCmd = new SqlCommand(
-                        "UPDATE TBL_Book_Copies SET Status = 'Borrowed' WHERE Copy_ID = @CID", con, tran))
+                    if (borrowedCount >= 3)
                     {
-                        copyCmd.Parameters.AddWithValue("@CID", copyId);
-                        copyCmd.ExecuteNonQuery();
+                        tran.Rollback();
+                        MessageBox.Show("This user has already borrowed the maximum number of books allowed (3).",
+                                        "Borrowing Limit Reached", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                        return;
+                    }
+
+                    if (borrowedCount + _selectedBooks.Count > 3)
+                    {
+                        tran.Rollback();
+                        int remaining = 3 - borrowedCount;
+                        MessageBox.Show("This user already has " + borrowedCount + " borrowed book(s) and can only borrow " +
+                                        remaining + " more (maximum of 3 total).\n\nYou selected " + _selectedBooks.Count + " book(s).",
+                                        "Borrowing Limit Reached", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                        return;
+                    }
+
+                    foreach (BorrowBookItem book in _selectedBooks)
+                    {
+                        // Lock and pick an available copy atomically
+                        object copyObj;
+                        using (SqlCommand availCmd = new SqlCommand(
+                            "SELECT TOP 1 Copy_ID FROM TBL_Book_Copies WITH (UPDLOCK, ROWLOCK) WHERE Book_ID = @BookID AND Status = 'Available'",
+                            con, tran))
+                        {
+                            availCmd.Parameters.AddWithValue("@BookID", book.BookId);
+                            copyObj = availCmd.ExecuteScalar();
+                        }
+
+                        if (copyObj == null)
+                        {
+                            tran.Rollback();
+                            MessageBox.Show("No available copies of \"" + book.Title + "\" left to borrow!", "Out of Stock");
+                            return;
+                        }
+
+                        int copyId = Convert.ToInt32(copyObj);
+
+                        using (SqlCommand insertCmd = new SqlCommand(
+                            "INSERT INTO TBL_Records (User_ID, Copy_ID, Borrow_Date, Due_Date) VALUES (@UID, @CID, @BDate, @DDate)",
+                            con, tran))
+                        {
+                            insertCmd.Parameters.AddWithValue("@UID", currentUserId);
+                            insertCmd.Parameters.AddWithValue("@CID", copyId);
+                            insertCmd.Parameters.AddWithValue("@BDate", borrowDate.Date);
+                            insertCmd.Parameters.AddWithValue("@DDate", dueDate.Date);
+                            insertCmd.ExecuteNonQuery();
+                        }
+
+                        using (SqlCommand copyCmd = new SqlCommand(
+                            "UPDATE TBL_Book_Copies SET Status = 'Borrowed' WHERE Copy_ID = @CID", con, tran))
+                        {
+                            copyCmd.Parameters.AddWithValue("@CID", copyId);
+                            copyCmd.ExecuteNonQuery();
+                        }
                     }
 
                     tran.Commit();
@@ -277,7 +370,10 @@ namespace LMS
 
             if (saved)
             {
-                MessageBox.Show("Book borrowed successfully.", "Success", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                string successMsg = _selectedBooks.Count == 1
+                    ? "Book borrowed successfully."
+                    : _selectedBooks.Count + " books borrowed successfully.";
+                MessageBox.Show(successMsg, "Success", MessageBoxButtons.OK, MessageBoxIcon.Information);
                 DialogResult = DialogResult.OK;
                 Close();
             }

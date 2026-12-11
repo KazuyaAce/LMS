@@ -61,7 +61,7 @@ namespace LMS
             sheetData.Add(BuildExcelRow(ns, rowNumber++, new[] { "Library Transaction Records" }, styleIndex: 2));
             sheetData.Add(BuildExcelRow(ns, rowNumber++, new[]
             {
-                "Generated: " + DateTime.Now.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture) +
+                "Backup Date: " + DateTime.Now.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture) +
                 (string.IsNullOrWhiteSpace(subtitle) ? "" : " | " + subtitle)
             }, styleIndex: 0));
             rowNumber++; // blank spacer row

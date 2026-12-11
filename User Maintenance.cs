@@ -5,7 +5,6 @@ using System.Data;
 using System.Data.SqlClient;
 using System.Drawing;
 using System.Linq;
-using System.Runtime.InteropServices;
 using System.Text;
 using System.Threading.Tasks;
 using System.Windows.Forms;
@@ -14,11 +13,9 @@ namespace LMS
 {
     public partial class frmUserMaintenance : Form
     {
-        private const int EM_SETCUEBANNER = 0x1501;
         private static readonly Color LockedFieldBackColor = Color.FromArgb(212, 204, 188);
-
-        [DllImport("user32.dll", CharSet = CharSet.Unicode)]
-        private static extern IntPtr SendMessage(IntPtr hWnd, int msg, IntPtr wParam, string lParam);
+        private readonly Dictionary<TextBox, CueHintWindow> _cueHints = new Dictionary<TextBox, CueHintWindow>();
+        private readonly ToolTip _lockedTip = new ToolTip();
 
         string connectionString = Db.ConnectionString;
         SqlConnection con;
@@ -63,13 +60,59 @@ namespace LMS
 
             return trimmed;
         }
-       
-        private static void SetCueBanner(TextBox box, string hint)
+        private sealed class CueHintWindow : NativeWindow
         {
-            if (box != null && box.IsHandleCreated)
+            private const int WM_PAINT = 0x000F;
+            private readonly TextBox _box;
+            public string Hint { get; set; }
+
+            public CueHintWindow(TextBox box)
             {
-                SendMessage(box.Handle, EM_SETCUEBANNER, (IntPtr)1, hint);
+                _box = box;
+                _box.HandleCreated += (s, e) => AssignHandle(_box.Handle);
+                _box.HandleDestroyed += (s, e) => ReleaseHandle();
+                _box.TextChanged += (s, e) => _box.Invalidate();
+                _box.ReadOnlyChanged += (s, e) => _box.Invalidate();
+                _box.GotFocus += (s, e) => _box.Invalidate();
+                _box.LostFocus += (s, e) => _box.Invalidate();
+                _box.SizeChanged += (s, e) => _box.Invalidate();
+                if (_box.IsHandleCreated) AssignHandle(_box.Handle);
             }
+            protected override void WndProc(ref Message m)
+        {
+            base.WndProc(ref m);
+            if (m.Msg == WM_PAINT && string.IsNullOrEmpty(_box.Text) && !string.IsNullOrEmpty(Hint))
+            {
+                DrawHint();
+            }
+        }
+        private void DrawHint()
+        {
+            using (Graphics g = Graphics.FromHwnd(_box.Handle))
+            {
+                Rectangle rect = _box.ClientRectangle;
+                rect.Inflate(-3, -2);
+                Color hintColor = _box.ReadOnly
+                    ? Color.FromArgb(115, 108, 96)
+                    : Color.FromArgb(145, 138, 126);
+                TextFormatFlags flags = _box.Multiline
+                    ? TextFormatFlags.WordBreak | TextFormatFlags.Top | TextFormatFlags.Left | TextFormatFlags.NoPrefix
+                    : TextFormatFlags.SingleLine | TextFormatFlags.VerticalCenter | TextFormatFlags.Left | TextFormatFlags.NoPrefix;
+                TextRenderer.DrawText(g, Hint, _box.Font, rect, hintColor, flags);
+            }
+        }
+        }
+        private void SetCueBanner(TextBox box, string hint)
+        {
+            if (box == null) return;
+            CueHintWindow helper;
+            if (!_cueHints.TryGetValue(box, out helper))
+            {
+                helper = new CueHintWindow(box);
+                _cueHints[box] = helper;
+            }
+            helper.Hint = hint;
+            if (box.IsHandleCreated) box.Invalidate();
         }
 
         private void ApplyInputHints(bool editable)
@@ -83,15 +126,47 @@ namespace LMS
             }
             else
             {
-                SetCueBanner(txtFirstName, "Click 'Add' or select a user to edit");
-                SetCueBanner(txtLastName, "Click 'Add' or select a user to edit");
-                SetCueBanner(txtContactNumber, "e.g. 09123456789 (numbers only)");
-                SetCueBanner(txtStudentID, "e.g. STU-2024-0001 or TCH-0001");
+                SetCueBanner(txtFirstName, "");
+                SetCueBanner(txtLastName, "");
+                SetCueBanner(txtContactNumber, "");
+                SetCueBanner(txtStudentID, "");
             }
+        }
+
+        private void ShowLockedHint(Control target)
+        {
+            string message = btnEdit.Enabled
+                ? "Click 'Edit' to modify this user, or 'Cancel' to clear."
+                : "Click 'Add' to add a new user, or select one from the list.";
+            _lockedTip.Show(message, target, 0, target.Height + 4, 2500);
+        }
+
+        private void WireLockedInputHints()
+        {
+            foreach (TextBox tb in new TextBox[] { txtFirstName, txtLastName, txtContactNumber, txtStudentID })
+            {
+                tb.MouseDown += (s, e) =>
+                {
+                    if (tb.ReadOnly) ShowLockedHint(tb);
+                };
+            }
+
+            this.MouseDown += (s, e) =>
+            {
+                Control hit = GetChildAtPoint(e.Location);
+                if (hit == cmbUserType && !cmbUserType.Enabled)
+                {
+                    ShowLockedHint(hit);
+                }
+            };
+
+            this.FormClosed += (s, e) => _lockedTip.Dispose();
         }
 
         private void SetFieldsEditable(bool editable)
         {
+            if (editable) _lockedTip.RemoveAll();
+
             TextBox[] inputs = { txtFirstName, txtLastName, txtContactNumber, txtStudentID };
             foreach (TextBox tb in inputs)
             {
@@ -198,6 +273,7 @@ namespace LMS
             dgvUsers.MultiSelect = false;
             dgvUsers.AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill;
             this.Resize += (s, e) => LayoutFill();
+            WireLockedInputHints();
 
             con = new SqlConnection(connectionString);
             cmd = new SqlCommand();

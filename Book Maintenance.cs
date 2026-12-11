@@ -14,13 +14,122 @@ namespace LMS
     public partial class formBookMaintenance : Form
     {
         private static readonly Color LockedFieldBackColor = Color.FromArgb(212, 204, 188);
+        private readonly Dictionary<TextBox, CueHintWindow> _cueHints = new Dictionary<TextBox, CueHintWindow>();
+        private readonly ToolTip _lockedTip = new ToolTip();
         string connectionString = Db.ConnectionString;
         SqlConnection con;
         SqlCommand cmd;
         private bool _suppressSearch = false;
 
+        private sealed class CueHintWindow : NativeWindow
+        {
+            private const int WM_PAINT = 0x000F;
+            private readonly TextBox _box;
+            public string Hint { get; set; }
+
+            public CueHintWindow(TextBox box)
+            {
+                _box = box;
+                _box.HandleCreated += (s, e) => AssignHandle(_box.Handle);
+                _box.HandleDestroyed += (s, e) => ReleaseHandle();
+                _box.TextChanged += (s, e) => _box.Invalidate();
+                _box.ReadOnlyChanged += (s, e) => _box.Invalidate();
+                _box.GotFocus += (s, e) => _box.Invalidate();
+                _box.LostFocus += (s, e) => _box.Invalidate();
+                _box.SizeChanged += (s, e) => _box.Invalidate();
+                if (_box.IsHandleCreated) AssignHandle(_box.Handle);
+            }
+
+            protected override void WndProc(ref Message m)
+            {
+                base.WndProc(ref m);
+                if (m.Msg == WM_PAINT && string.IsNullOrEmpty(_box.Text) && !string.IsNullOrEmpty(Hint))
+                {
+                    DrawHint();
+                }
+            }
+
+            private void DrawHint()
+            {
+                using (Graphics g = Graphics.FromHwnd(_box.Handle))
+                {
+                    Rectangle rect = _box.ClientRectangle;
+                    rect.Inflate(-3, -2);
+                    Color hintColor = _box.ReadOnly
+                        ? Color.FromArgb(115, 108, 96)
+                        : Color.FromArgb(145, 138, 126);
+                    TextFormatFlags flags = _box.Multiline
+                        ? TextFormatFlags.WordBreak | TextFormatFlags.Top | TextFormatFlags.Left | TextFormatFlags.NoPrefix
+                        : TextFormatFlags.SingleLine | TextFormatFlags.VerticalCenter | TextFormatFlags.Left | TextFormatFlags.NoPrefix;
+                    TextRenderer.DrawText(g, Hint, _box.Font, rect, hintColor, flags);
+                }
+            }
+        }
+
+        private void SetCueBanner(TextBox box, string hint)
+        {
+            if (box == null) return;
+            CueHintWindow helper;
+            if (!_cueHints.TryGetValue(box, out helper))
+            {
+                helper = new CueHintWindow(box);
+                _cueHints[box] = helper;
+            }
+            helper.Hint = hint;
+            if (box.IsHandleCreated) box.Invalidate();
+        }
+        private void ApplyInputHints(bool editable)
+        {
+            if (editable)
+            {
+                SetCueBanner(txtISBN, "e.g. 978-0-123456-78-9");
+                SetCueBanner(txbBookTitle, "e.g. Your Name");
+                SetCueBanner(txbAuthor, "e.g. Makoto Shinkai");
+                SetCueBanner(tbxDesc, "e.g. Best-selling Japanese novel");
+            }
+            else
+            {
+                SetCueBanner(txtISBN, "");
+                SetCueBanner(txbBookTitle, "");
+                SetCueBanner(txbAuthor, "");
+                SetCueBanner(tbxDesc, "");
+            }
+        }
+
+        private void ShowLockedHint(Control target)
+        {
+            string message = btnEdit.Enabled
+                ? "Click 'Edit' to modify this book, or 'Cancel' to clear."
+                : "Click 'Add Book' to add a new book, or select one from the list.";
+            _lockedTip.Show(message, target, 0, target.Height + 4, 2500);
+        }
+
+        private void WireLockedInputHints()
+        {
+            foreach (TextBox tb in new TextBox[] { txtISBN, txbBookTitle, txbAuthor, tbxDesc })
+            {
+                tb.MouseDown += (s, e) =>
+                {
+                    if (tb.ReadOnly) ShowLockedHint(tb);
+                };
+            }
+
+            this.MouseDown += (s, e) =>
+            {
+                Control hit = GetChildAtPoint(e.Location);
+                if (hit != null && !hit.Enabled && (hit == cmbCategory || hit == numQuantity))
+                {
+                    ShowLockedHint(hit);
+                }
+            };
+
+            this.FormClosed += (s, e) => _lockedTip.Dispose();
+        }
+
         private void SetFieldsEditable(bool editable)
         {
+            if (editable) _lockedTip.RemoveAll();
+
             TextBox[] inputs = { txtISBN, txbBookTitle, txbAuthor, tbxDesc };
             foreach (TextBox tb in inputs)
             {
@@ -35,6 +144,7 @@ namespace LMS
             cmbCategory.BackColor = editable ? Color.White : LockedFieldBackColor;
             numQuantity.Enabled = editable;
             numQuantity.BackColor = editable ? Color.White : LockedFieldBackColor;
+            ApplyInputHints(editable);
         }
 
         private void ClearFields()
@@ -54,6 +164,7 @@ namespace LMS
             btnEdit.Text = "Edit";
             numQuantity.Value = 1;
             SetFieldsEditable(false);
+            ApplyInputHints(false);
         }
 
         public void loadBooks(string searchKeyword = null)
@@ -111,6 +222,7 @@ namespace LMS
             dgvBookList.AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill;
             // re-arrange the controls every time the page changes size
             this.Resize += (s, e) => LayoutFill();
+            WireLockedInputHints();
 
             con = new SqlConnection(connectionString);
             cmd = new SqlCommand();
