@@ -427,9 +427,9 @@ namespace LMS
                 txtStudentID.Focus();
                 return false;
             }
-            if (studentId.Length > 30)
+            if (studentId.Length < 15 || studentId.Length > 15)
             {
-                MessageBox.Show("School ID cannot exceed 30 characters.", "Invalid Input", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                MessageBox.Show("School ID cannot exceed 11 characters.", "Invalid Input", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 txtStudentID.Focus();
                 return false;
             }

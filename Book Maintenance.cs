@@ -427,6 +427,12 @@ namespace LMS
                             updateCmd.Parameters.AddWithValue("@BookID", targetBookId);
                             updateCmd.ExecuteNonQuery();
                         }
+                        if (txtISBN.Text.StartsWith("-") || txtISBN.Text.Any(c => !char.IsDigit(c)))
+                        {
+                            tran.Rollback();
+                            MessageBox.Show("Please enter a valid ISBN.", "Invalid ISBN", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                            return;
+                        }
 
                         int desiredQuantity = (int)numQuantity.Value;
                         int currentCopiesCount;
