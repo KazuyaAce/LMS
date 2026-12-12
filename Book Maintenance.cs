@@ -433,6 +433,13 @@ namespace LMS
                             MessageBox.Show("Please enter a valid ISBN.", "Invalid ISBN", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                             return;
                         }
+                        if (txtISBN.Text.Length > 13)
+                        {
+                            tran.Rollback();
+                            MessageBox.Show("ISBN must contain less than 13 numbers.", "Invalid Input", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                            txtISBN.Focus();
+                            return;
+                        }
 
                         int desiredQuantity = (int)numQuantity.Value;
                         int currentCopiesCount;

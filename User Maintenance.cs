@@ -407,6 +407,12 @@ namespace LMS
                 txtContactNumber.Focus();
                 return false;
             }
+            if (contact.Length < 11 || contact.Length > 11)
+            {
+                MessageBox.Show("Contact Number must be exactly 11 digits.", "Invalid Input", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                txtContactNumber.Focus();
+                return false;
+            }
 
             if (!studentId.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
             {
